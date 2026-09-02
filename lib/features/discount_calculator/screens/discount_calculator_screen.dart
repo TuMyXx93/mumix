@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/debouncer.dart';
+import '../../settings/providers/settings_provider.dart';
 import '../providers/discount_provider.dart';
 
 class DiscountCalculatorScreen extends StatefulWidget {
@@ -15,7 +16,6 @@ class DiscountCalculatorScreen extends StatefulWidget {
 
 class _DiscountCalculatorScreenState extends State<DiscountCalculatorScreen> {
   final _inputDebouncer = Debouncer(delay: const Duration(milliseconds: 350));
-  final _currencyFormat = NumberFormat.currency(symbol: r'$', decimalDigits: 2);
   final _originalPriceController = TextEditingController();
   final _primaryDiscountController = TextEditingController();
   final _additionalDiscountController = TextEditingController();
@@ -54,7 +54,11 @@ class _DiscountCalculatorScreenState extends State<DiscountCalculatorScreen> {
   }
 
   String _formatCurrency(double value) {
-    return _currencyFormat.format(value);
+    String symbol = r'$';
+    try {
+      symbol = Provider.of<SettingsProvider>(context, listen: false).currencySymbol;
+    } catch (_) {}
+    return CurrencyFormatter.format(value, symbol: symbol);
   }
 
   @override
