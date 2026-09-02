@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../../../core/providers/theme_provider.dart';
+import '../../calculator/screens/calculator_screen.dart';
 import '../../discount_calculator/screens/discount_calculator_screen.dart';
 import '../../product_inventory/screens/product_inventory_screen.dart';
 import '../../sales_history/screens/sales_history_screen.dart';
 import '../../sales_price_calculator/screens/sales_price_calculator_screen.dart';
+import '../../settings/screens/settings_screen.dart';
 
 class MyHomePage extends StatefulWidget {
   const MyHomePage({super.key, required this.title});
@@ -19,9 +19,21 @@ class _MyHomePageState extends State<MyHomePage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
 
     final menuItems = [
+      (
+        title: 'Calculadora Estándar',
+        subtitle: 'Cálculos matemáticos básicos y expresiones',
+        icon: Icons.calculate_rounded,
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const CalculatorScreen(),
+            ),
+          );
+        },
+      ),
       (
         title: 'Calculadora de Descuentos',
         subtitle: 'Descuentos porcentuales, fijos e impuestos',
@@ -81,9 +93,14 @@ class _MyHomePageState extends State<MyHomePage> {
         title: Text(widget.title),
         actions: [
           IconButton(
-            icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
+            icon: const Icon(Icons.settings_rounded),
             onPressed: () {
-              context.read<ThemeProvider>().toggleTheme();
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const SettingsScreen(),
+                ),
+              );
             },
           ),
         ],
