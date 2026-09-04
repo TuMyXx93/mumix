@@ -4,7 +4,7 @@ This skill defines the standards for unit, widget, and integration testing withi
 
 ## Core Principles
 1. **Test-Driven Intent:** All new features or refactored logic must include corresponding tests. Do not wait for QA to flag missing coverage.
-2. **Mocking Boundaries:** Avoid mocking the framework (Flutter/Dart core) itself. Focus on mocking external dependencies like HTTP clients, `shared_preferences` storage, or database layers using `mockito`.
+2. **Mocking Boundaries:** Avoid mocking the framework (Flutter/Dart core) itself. For storage, use `SharedPreferences.setMockInitialValues({})` in `setUp()` to maintain fast, hermetic, in-memory execution without external mock generation overhead.
 3. **Isolated Tests:** Each test should be completely isolated and not rely on the state of previous tests. Use `setUp` and `tearDown` correctly.
 
 ## Unit Testing
