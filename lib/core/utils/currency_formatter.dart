@@ -30,6 +30,9 @@ class CurrencyFormatter {
     int decimalDigits = 2,
     String? locale,
   }) {
+    if (value.isNaN || value.isInfinite) {
+      return '$symbol--';
+    }
     return getFormatter(
       symbol: symbol,
       decimalDigits: decimalDigits,
