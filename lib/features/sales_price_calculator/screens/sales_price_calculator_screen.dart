@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/debouncer.dart';
+import '../../../core/utils/number_sanitizer.dart';
 import '../../settings/providers/settings_provider.dart';
 import '../providers/sales_price_provider.dart';
 
@@ -71,128 +72,134 @@ class _SalesPriceCalculatorScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Precio de Venta'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () {
-              _costController.clear();
-              _profitController.clear();
-              _taxController.clear();
-              context.read<SalesPriceProvider>().clear();
-            },
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Tipo de Margen Toggle
-            Consumer<SalesPriceProvider>(builder: (context, provider, child) {
-              return Card(
-                elevation: 2,
+    return GestureDetector(
+      onTap: () => FocusScope.of(context).unfocus(),
+      behavior: HitTestBehavior.opaque,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Precio de Venta'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              onPressed: () {
+                _costController.clear();
+                _profitController.clear();
+                _taxController.clear();
+                context.read<SalesPriceProvider>().clear();
+              },
+            ),
+          ],
+        ),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Tipo de Margen Toggle
+              Consumer<SalesPriceProvider>(builder: (context, provider, child) {
+                return Card(
+                  elevation: 2,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8.0),
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        const Text('Sobre Costo', textAlign: TextAlign.center),
+                        Switch(
+                          value: provider.marginType == MarginType.margin,
+                          onChanged: (value) {
+                            provider.setMarginType(
+                              value ? MarginType.margin : MarginType.markup,
+                            );
+                            if (_costController.text.isNotEmpty &&
+                                _profitController.text.isNotEmpty) {
+                              _onInputChanged();
+                            }
+                          },
+                        ),
+                        const Text('Sobre Venta (Pro)',
+                            textAlign: TextAlign.center),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+              const SizedBox(height: 16),
+              Card(
+                elevation: 4,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8.0),
-                  child: Wrap(
-                    alignment: WrapAlignment.center,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    runSpacing: 8,
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
                     children: [
-                      const Text('Sobre Costo', textAlign: TextAlign.center),
-                      Switch(
-                        value: provider.marginType == MarginType.margin,
-                        onChanged: (value) {
-                          provider.setMarginType(
-                            value ? MarginType.margin : MarginType.markup,
-                          );
-                          if (_costController.text.isNotEmpty &&
-                              _profitController.text.isNotEmpty) {
-                            _onInputChanged();
+                      TextFormField(
+                        controller: _costController,
+                        decoration: InputDecoration(
+                          labelText: 'Costo Base del Producto',
+                          prefixIcon: const Icon(Icons.inventory),
+                          suffixIcon: _buildClearFieldButton(_costController),
+                        ),
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                              RegExp(r'^\d*[\.,]?\d{0,2}')),
+                        ],
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Por favor ingrese el costo';
                           }
+                          if (NumberSanitizer.tryParse(value) == null) {
+                            return 'Costo inválido';
+                          }
+                          return null;
                         },
                       ),
-                      const Text('Sobre Venta (Pro)',
-                          textAlign: TextAlign.center),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _profitController,
+                        decoration: InputDecoration(
+                          labelText: 'Porcentaje de Ganancia (%)',
+                          prefixIcon: const Icon(Icons.trending_up),
+                          suffixIcon: _buildClearFieldButton(_profitController),
+                        ),
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                              RegExp(r'^\d*[\.,]?\d{0,2}')),
+                        ],
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Por favor ingrese el porcentaje';
+                          }
+                          if (NumberSanitizer.tryParse(value) == null) {
+                            return 'Porcentaje inválido';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _taxController,
+                        decoration: InputDecoration(
+                          labelText: 'Impuestos / IVA (%) (Opcional)',
+                          prefixIcon: const Icon(Icons.account_balance),
+                          suffixIcon: _buildClearFieldButton(_taxController),
+                        ),
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                              RegExp(r'^\d*[\.,]?\d{0,2}')),
+                        ],
+                      ),
                     ],
                   ),
                 ),
-              );
-            }),
-            const SizedBox(height: 16),
-            Card(
-              elevation: 4,
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  children: [
-                    TextFormField(
-                      controller: _costController,
-                      decoration: InputDecoration(
-                        labelText: 'Costo Base del Producto',
-                        prefixIcon: const Icon(Icons.inventory),
-                        suffixIcon: _buildClearFieldButton(_costController),
-                      ),
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(
-                            RegExp(r'^\d*\.?\d{0,2}')),
-                      ],
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Por favor ingrese el costo';
-                        }
-                        if (double.tryParse(value) == null) {
-                          return 'Costo inválido';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _profitController,
-                      decoration: InputDecoration(
-                        labelText: 'Porcentaje de Ganancia (%)',
-                        prefixIcon: const Icon(Icons.trending_up),
-                        suffixIcon: _buildClearFieldButton(_profitController),
-                      ),
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(
-                            RegExp(r'^\d*\.?\d{0,2}')),
-                      ],
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Por favor ingrese el porcentaje';
-                        }
-                        if (double.tryParse(value) == null) {
-                          return 'Porcentaje inválido';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _taxController,
-                      decoration: InputDecoration(
-                        labelText: 'Impuestos / IVA (%) (Opcional)',
-                        prefixIcon: const Icon(Icons.account_balance),
-                        suffixIcon: _buildClearFieldButton(_taxController),
-                      ),
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(
-                            RegExp(r'^\d*\.?\d{0,2}')),
-                      ],
-                    ),
-                  ],
-                ),
               ),
-            ),
             const SizedBox(height: 24),
             Consumer<SalesPriceProvider>(
               builder: (context, provider, child) {
@@ -267,8 +274,9 @@ class _SalesPriceCalculatorScreenState
           ],
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 
   Widget _buildResultRow(String label, double value) {
     return Padding(
@@ -299,7 +307,6 @@ class _SalesPriceCalculatorScreenState
       icon: const Icon(Icons.close_rounded, size: 18),
       onPressed: () {
         controller.clear();
-        _onInputChanged();
       },
     );
   }

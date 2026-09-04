@@ -128,12 +128,20 @@ void main() {
       provider.calculateDiscount(
           originalPriceStr: '200', primaryDiscountStr: '50');
 
-      // Simulate app restart / new provider instance
       final newProvider = DiscountCalculatorProvider(prefs);
 
       expect(newProvider.originalPriceInput, '200');
       expect(newProvider.primaryDiscountInput, '50');
       expect(newProvider.finalPrice, 100.0);
+    });
+
+    test('Calculates correctly with comma decimal input (regional tolerance)', () {
+      provider.calculateDiscount(
+          originalPriceStr: '100,50', primaryDiscountStr: '10');
+
+      expect(provider.errorMessage, isNull);
+      expect(provider.originalPrice, 100.5);
+      expect(provider.finalPrice, 90.45);
     });
   });
 }

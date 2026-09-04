@@ -103,5 +103,13 @@ void main() {
       expect(newProvider.profitPercentInput, '20');
       expect(newProvider.finalPrice, 120.0);
     });
+
+    test('Calculates correctly with comma decimal input (regional tolerance)', () {
+      provider.calculatePrice(costStr: '50,50', profitPercentStr: '10');
+
+      expect(provider.errorMessage, isNull);
+      expect(provider.baseSalePrice, 55.55);
+      expect(provider.finalPrice, 55.55);
+    });
   });
 }

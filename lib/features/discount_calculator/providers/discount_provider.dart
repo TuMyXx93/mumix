@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/utils/number_sanitizer.dart';
 
 enum DiscountType {
   percentage,
@@ -93,12 +94,12 @@ class DiscountCalculatorProvider extends ChangeNotifier {
       return;
     }
 
-    final origPrice = double.tryParse(_originalPriceInput);
-    final primaryDiscount = double.tryParse(_primaryDiscountInput);
+    final origPrice = NumberSanitizer.tryParse(_originalPriceInput);
+    final primaryDiscount = NumberSanitizer.tryParse(_primaryDiscountInput);
     final additionalDiscount = _additionalDiscountInput.isEmpty
         ? 0.0
-        : double.tryParse(_additionalDiscountInput);
-    final taxPercent = _taxInput.isEmpty ? 0.0 : double.tryParse(_taxInput);
+        : NumberSanitizer.tryParse(_additionalDiscountInput);
+    final taxPercent = _taxInput.isEmpty ? 0.0 : NumberSanitizer.tryParse(_taxInput);
 
     if (origPrice == null ||
         primaryDiscount == null ||
@@ -153,11 +154,11 @@ class DiscountCalculatorProvider extends ChangeNotifier {
       currentPrice = origPrice - totalFixedDiscount;
     }
 
-    _savedAmount = totalSaved;
-    _subtotal = currentPrice;
+    _savedAmount = NumberSanitizer.roundCommercial(totalSaved);
+    _subtotal = NumberSanitizer.roundCommercial(currentPrice);
 
-    _taxAmount = _subtotal! * (taxPercent / 100);
-    _finalPrice = _subtotal! + _taxAmount!;
+    _taxAmount = NumberSanitizer.roundCommercial(_subtotal! * (taxPercent / 100));
+    _finalPrice = NumberSanitizer.roundCommercial(_subtotal! + _taxAmount!);
 
     notifyListeners();
   }
