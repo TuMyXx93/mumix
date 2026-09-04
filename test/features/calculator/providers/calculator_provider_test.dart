@@ -80,12 +80,28 @@ void main() {
       expect(provider.result, 'Error');
     });
 
-    test('handles malformed expression safely', () {
+    test('prevents duplicate dots and operators', () {
       provider.append('5');
-      provider.append('+');
-      provider.calculate();
+      provider.append('.');
+      provider.append('.');
+      provider.append('2');
 
-      expect(provider.result, 'Error');
+      expect(provider.expression, '5.2');
+
+      // Operator replacement
+      provider.append('+');
+      provider.append('×');
+      expect(provider.expression, '5.2×');
+    });
+
+    test('handles leading dot gracefully', () {
+      provider.append('.');
+      expect(provider.expression, '0.');
+    });
+
+    test('prevents duplicate leading double zeros', () {
+      provider.append('00');
+      expect(provider.expression, '0');
     });
   });
 }

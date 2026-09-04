@@ -10,7 +10,55 @@ class CalculatorProvider extends ChangeNotifier {
   String get expression => _expression;
   String get result => _result;
 
+  static const _operators = ['+', '-', '×', '÷', '%'];
+
   void append(String value) {
+    if (_result == 'Error') {
+      _expression = '';
+      _result = '0';
+    }
+
+    // Prevent duplicate consecutive dots in current number segment
+    if (value == '.') {
+      final lastOperatorIdx = _expression.lastIndexOf(RegExp(r'[\+\-×÷%]'));
+      final currentSegment = lastOperatorIdx == -1
+          ? _expression
+          : _expression.substring(lastOperatorIdx + 1);
+      if (currentSegment.contains('.')) return;
+      if (currentSegment.isEmpty) {
+        _expression += '0.';
+        _calculatePreview();
+        notifyListeners();
+        return;
+      }
+    }
+
+    // Prevent leading double zeros
+    if (value == '00') {
+      if (_expression.isEmpty || _expression == '0') {
+        _expression = '0';
+        notifyListeners();
+        return;
+      }
+    }
+
+    // Replace operator if another operator is tapped immediately
+    if (_operators.contains(value)) {
+      if (_expression.isEmpty) {
+        if (value == '-') {
+          _expression = '-';
+          notifyListeners();
+        }
+        return;
+      }
+      final lastChar = _expression[_expression.length - 1];
+      if (_operators.contains(lastChar)) {
+        _expression = _expression.substring(0, _expression.length - 1) + value;
+        notifyListeners();
+        return;
+      }
+    }
+
     _expression += value;
     _calculatePreview();
     notifyListeners();

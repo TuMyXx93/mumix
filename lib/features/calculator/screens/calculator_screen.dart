@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/calculator_provider.dart';
 
@@ -63,7 +64,12 @@ class CalculatorScreen extends StatelessWidget {
                         child: Row(
                           children: [
                             _CalcButton(label: 'C', color: colorScheme.error, onTap: () => provider.clear()),
-                            _CalcButton(label: '⌫', color: colorScheme.primary, onTap: () => provider.delete()),
+                            _CalcButton(
+                              label: '⌫',
+                              color: colorScheme.primary,
+                              onTap: () => provider.delete(),
+                              onLongPress: () => provider.clear(),
+                            ),
                             _CalcButton(label: '%', color: colorScheme.primary, onTap: () => provider.append('%')),
                             _CalcButton(label: '÷', color: colorScheme.primary, onTap: () => provider.append('÷')),
                           ],
@@ -130,12 +136,14 @@ class _CalcButton extends StatelessWidget {
   const _CalcButton({
     required this.label,
     required this.onTap,
+    this.onLongPress,
     this.color,
     this.backgroundColor,
   });
 
   final String label;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
   final Color? color;
   final Color? backgroundColor;
 
@@ -150,7 +158,16 @@ class _CalcButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: onTap,
+            onTap: () {
+              HapticFeedback.lightImpact();
+              onTap();
+            },
+            onLongPress: onLongPress != null
+                ? () {
+                    HapticFeedback.mediumImpact();
+                    onLongPress!();
+                  }
+                : null,
             child: Center(
               child: Text(
                 label,
