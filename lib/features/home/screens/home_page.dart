@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/config/feature_flags.dart';
 import '../../calculator/screens/calculator_screen.dart';
 import '../../discount_calculator/screens/discount_calculator_screen.dart';
 import '../../product_inventory/screens/product_inventory_screen.dart';
@@ -7,8 +8,13 @@ import '../../sales_price_calculator/screens/sales_price_calculator_screen.dart'
 import '../../settings/screens/settings_screen.dart';
 
 class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
+  const MyHomePage({
+    super.key,
+    required this.title,
+    this.enableBetaModules = FeatureFlags.enableBetaModules,
+  });
   final String title;
+  final bool enableBetaModules;
 
   @override
   State<MyHomePage> createState() => _MyHomePageState();
@@ -60,32 +66,34 @@ class _MyHomePageState extends State<MyHomePage> {
           );
         },
       ),
-      (
-        title: 'Inventario de Productos',
-        subtitle: 'Consulta y seguimiento de inventario',
-        icon: Icons.inventory_2_rounded,
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const ProductInventoryScreen(),
-            ),
-          );
-        },
-      ),
-      (
-        title: 'Historial de Ventas',
-        subtitle: 'Registros y trazabilidad comercial',
-        icon: Icons.history_rounded,
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const SalesHistoryScreen(),
-            ),
-          );
-        },
-      ),
+      if (widget.enableBetaModules) ...[
+        (
+          title: 'Inventario de Productos',
+          subtitle: 'Consulta y seguimiento de inventario',
+          icon: Icons.inventory_2_rounded,
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const ProductInventoryScreen(),
+              ),
+            );
+          },
+        ),
+        (
+          title: 'Historial de Ventas',
+          subtitle: 'Registros y trazabilidad comercial',
+          icon: Icons.history_rounded,
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const SalesHistoryScreen(),
+              ),
+            );
+          },
+        ),
+      ],
     ];
 
     return Scaffold(
@@ -143,7 +151,12 @@ class _MyHomePageState extends State<MyHomePage> {
                 ),
               ),
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  8,
+                  20,
+                  24 + MediaQuery.paddingOf(context).bottom,
+                ),
                 sliver: SliverGrid.builder(
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: crossAxisCount,

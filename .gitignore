@@ -74,3 +74,5 @@ android/.kotlin/
 .engramrc.json
 .env.engram
 
+# Widget Preview related
+.widget_preview/

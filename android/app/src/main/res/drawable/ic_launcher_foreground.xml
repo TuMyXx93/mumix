@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Diagonal bar behind pillars -->
+    <path
+        android:fillColor="#22D3EE"
+        android:pathData="M 38,33.5 L 70,65.5 L 70,74.5 L 38,42.5 Z" />
+
+    <!-- Left rounded pillar (x: 31..40, y: 32..76, r: 4.5) -->
+    <path
+        android:fillColor="#0E7490"
+        android:pathData="M 35.5,32 A 4.5,4.5 0 0 1 40,36.5 L 40,71.5 A 4.5,4.5 0 0 1 35.5,76 A 4.5,4.5 0 0 1 31,71.5 L 31,36.5 A 4.5,4.5 0 0 1 35.5,32 Z" />
+
+    <!-- Right rounded pillar (x: 68..77, y: 32..76, r: 4.5) -->
+    <path
+        android:fillColor="#ECFEFF"
+        android:pathData="M 72.5,32 A 4.5,4.5 0 0 1 77,36.5 L 77,71.5 A 4.5,4.5 0 0 1 72.5,76 A 4.5,4.5 0 0 1 68,71.5 L 68,36.5 A 4.5,4.5 0 0 1 72.5,32 Z" />
+
+    <!-- Upper percentage dot (59, 41), r: 4.2 -->
+    <path
+        android:fillColor="#ECFEFF"
+        android:pathData="M 59,36.8 A 4.2,4.2 0 1 0 59,45.2 A 4.2,4.2 0 1 0 59,36.8 Z" />
+
+    <!-- Lower percentage dot (49, 67), r: 4.2 -->
+    <path
+        android:fillColor="#ECFEFF"
+        android:pathData="M 49,62.8 A 4.2,4.2 0 1 0 49,71.2 A 4.2,4.2 0 1 0 49,62.8 Z" />
+</vector>

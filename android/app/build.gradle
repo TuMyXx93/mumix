@@ -1,9 +1,47 @@
+import java.util.Locale
+import java.util.Properties
+
 plugins {
     id "com.android.application"
     id "kotlin-android"
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id "dev.flutter.flutter-gradle-plugin"
 }
+
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+
+def resolveSigningValue = { String propKey, String envKey ->
+    def propValue = keystoreProperties.getProperty(propKey)
+    if (propValue != null && !propValue.trim().isEmpty()) {
+        return propValue.trim()
+    }
+    def envValue = System.getenv(envKey)
+    if (envValue != null && !envValue.trim().isEmpty()) {
+        return envValue.trim()
+    }
+    return null
+}
+
+def storeFilePath = resolveSigningValue("storeFile", "ANDROID_KEYSTORE_PATH")
+def storePasswordValue = resolveSigningValue("storePassword", "ANDROID_KEYSTORE_PASSWORD")
+def keyAliasValue = resolveSigningValue("keyAlias", "ANDROID_KEY_ALIAS")
+def keyPasswordValue = resolveSigningValue("keyPassword", "ANDROID_KEY_PASSWORD")
+
+def keystoreFile = null
+if (storeFilePath != null) {
+    def candidate = new File(storeFilePath)
+    keystoreFile = candidate.isAbsolute() ? candidate : rootProject.file(storeFilePath)
+}
+
+def hasReleaseSigning = keystoreFile != null &&
+    keystoreFile.exists() &&
+    storePasswordValue != null &&
+    keyAliasValue != null &&
+    keyPasswordValue != null
 
 android {
     namespace = "com.numix.app"
@@ -29,12 +67,44 @@ android {
         versionName = flutter.versionName
     }
 
+    if (hasReleaseSigning) {
+        signingConfigs {
+            release {
+                storeFile = keystoreFile
+                storePassword = storePasswordValue
+                keyAlias = keyAliasValue
+                keyPassword = keyPasswordValue
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.debug
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.release
+            }
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+    }
+}
+
+gradle.taskGraph.whenReady { taskGraph ->
+    def isReleaseTask = taskGraph.allTasks.any { task ->
+        task.project == project &&
+            task.name.toLowerCase(Locale.ROOT).contains("release") &&
+            !task.name.toLowerCase(Locale.ROOT).contains("clean")
+    }
+    if (isReleaseTask && !hasReleaseSigning) {
+        def details = storeFilePath != null && (keystoreFile == null || !keystoreFile.exists())
+            ? "Keystore file not found at: ${keystoreFile?.absolutePath}."
+            : "Missing release signing credentials."
+        throw new GradleException(
+            "${details} Configure android/key.properties (storeFile, storePassword, keyAlias, keyPassword) " +
+            "or set environment variables ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, " +
+            "ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD before running a release build."
+        )
     }
 }
 

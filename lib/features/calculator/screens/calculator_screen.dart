@@ -57,70 +57,75 @@ class CalculatorScreen extends StatelessWidget {
                 flex: 2,
                 child: Container(
                   color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: Row(
-                          children: [
-                            _CalcButton(label: 'C', color: colorScheme.error, onTap: () => provider.clear()),
-                            _CalcButton(
-                              label: '⌫',
-                              color: colorScheme.primary,
-                              onTap: () => provider.delete(),
-                              onLongPress: () => provider.clear(),
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: Row(
+                              children: [
+                                _CalcButton(label: 'C', color: colorScheme.error, onTap: () => provider.clear()),
+                                _CalcButton(
+                                  label: '⌫',
+                                  color: colorScheme.primary,
+                                  onTap: () => provider.delete(),
+                                  onLongPress: () => provider.clear(),
+                                ),
+                                _CalcButton(label: '%', color: colorScheme.primary, onTap: () => provider.append('%')),
+                                _CalcButton(label: '÷', color: colorScheme.primary, onTap: () => provider.append('÷')),
+                              ],
                             ),
-                            _CalcButton(label: '%', color: colorScheme.primary, onTap: () => provider.append('%')),
-                            _CalcButton(label: '÷', color: colorScheme.primary, onTap: () => provider.append('÷')),
-                          ],
-                        ),
-                      ),
-                      Expanded(
-                        child: Row(
-                          children: [
-                            _CalcButton(label: '7', onTap: () => provider.append('7')),
-                            _CalcButton(label: '8', onTap: () => provider.append('8')),
-                            _CalcButton(label: '9', onTap: () => provider.append('9')),
-                            _CalcButton(label: '×', color: colorScheme.primary, onTap: () => provider.append('×')),
-                          ],
-                        ),
-                      ),
-                      Expanded(
-                        child: Row(
-                          children: [
-                            _CalcButton(label: '4', onTap: () => provider.append('4')),
-                            _CalcButton(label: '5', onTap: () => provider.append('5')),
-                            _CalcButton(label: '6', onTap: () => provider.append('6')),
-                            _CalcButton(label: '-', color: colorScheme.primary, onTap: () => provider.append('-')),
-                          ],
-                        ),
-                      ),
-                      Expanded(
-                        child: Row(
-                          children: [
-                            _CalcButton(label: '1', onTap: () => provider.append('1')),
-                            _CalcButton(label: '2', onTap: () => provider.append('2')),
-                            _CalcButton(label: '3', onTap: () => provider.append('3')),
-                            _CalcButton(label: '+', color: colorScheme.primary, onTap: () => provider.append('+')),
-                          ],
-                        ),
-                      ),
-                      Expanded(
-                        child: Row(
-                          children: [
-                            _CalcButton(label: '00', onTap: () => provider.append('00')),
-                            _CalcButton(label: '0', onTap: () => provider.append('0')),
-                            _CalcButton(label: '.', onTap: () => provider.append('.')),
-                            _CalcButton(
-                              label: '=',
-                              color: colorScheme.onPrimary,
-                              backgroundColor: colorScheme.primary,
-                              onTap: () => provider.calculate(),
+                          ),
+                          Expanded(
+                            child: Row(
+                              children: [
+                                _CalcButton(label: '7', onTap: () => provider.append('7')),
+                                _CalcButton(label: '8', onTap: () => provider.append('8')),
+                                _CalcButton(label: '9', onTap: () => provider.append('9')),
+                                _CalcButton(label: '×', color: colorScheme.primary, onTap: () => provider.append('×')),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                          Expanded(
+                            child: Row(
+                              children: [
+                                _CalcButton(label: '4', onTap: () => provider.append('4')),
+                                _CalcButton(label: '5', onTap: () => provider.append('5')),
+                                _CalcButton(label: '6', onTap: () => provider.append('6')),
+                                _CalcButton(label: '-', color: colorScheme.primary, onTap: () => provider.append('-')),
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            child: Row(
+                              children: [
+                                _CalcButton(label: '1', onTap: () => provider.append('1')),
+                                _CalcButton(label: '2', onTap: () => provider.append('2')),
+                                _CalcButton(label: '3', onTap: () => provider.append('3')),
+                                _CalcButton(label: '+', color: colorScheme.primary, onTap: () => provider.append('+')),
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            child: Row(
+                              children: [
+                                _CalcButton(label: '00', onTap: () => provider.append('00')),
+                                _CalcButton(label: '0', onTap: () => provider.append('0')),
+                                _CalcButton(label: '.', onTap: () => provider.append('.')),
+                                _CalcButton(
+                                  label: '=',
+                                  color: colorScheme.onPrimary,
+                                  backgroundColor: colorScheme.primary,
+                                  onTap: () => provider.calculate(),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
