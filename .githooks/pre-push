@@ -1,0 +1,13 @@
+#!/bin/sh
+# Cross-platform pre-push hook for Numix
+# Runs PowerShell script on Windows if available, otherwise invokes Flutter test directly
+set -e
+
+if command -v pwsh >/dev/null 2>&1; then
+    pwsh -NoProfile -ExecutionPolicy Bypass -File "$(dirname "$0")/pre-push.ps1"
+elif command -v powershell.exe >/dev/null 2>&1; then
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(dirname "$0")/pre-push.ps1"
+else
+    echo "Running Flutter unit tests..."
+    flutter test
+fi

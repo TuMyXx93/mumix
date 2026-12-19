@@ -55,8 +55,17 @@ GoogleService-Info.plist
 # Local Debugging / Asset folders (User requested)
 ImagesErrors/
 
-# OpenCode
+# OpenCode & Tooling
 .opencode/node_modules/
+.ruff_cache/
+.kilo/
+
+# Test coverage
+coverage/
+
+# Kotlin cache
+android/.kotlin/
+.kotlin/
 
 # Engram local database (shared chunks can be committed separately)
 .engram/engram.db
@@ -64,3 +73,6 @@ ImagesErrors/
 # Engram local project config (machine-specific)
 .engramrc.json
 .env.engram
+
+# Widget Preview related
+.widget_preview/

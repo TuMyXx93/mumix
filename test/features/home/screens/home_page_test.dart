@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:numix/core/providers/theme_provider.dart';
+import 'package:numix/features/calculator/providers/calculator_provider.dart';
 import 'package:numix/features/discount_calculator/providers/discount_provider.dart';
 import 'package:numix/features/discount_calculator/screens/discount_calculator_screen.dart';
 import 'package:numix/features/home/screens/home_page.dart';
 import 'package:numix/features/sales_price_calculator/providers/sales_price_provider.dart';
+import 'package:numix/features/settings/providers/settings_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,6 +18,7 @@ void main() {
     SharedPreferences prefs, {
     Size? logicalSize,
     double textScaleFactor = 1.0,
+    bool? enableBetaModules,
   }) async {
     if (logicalSize != null) {
       tester.view.physicalSize = logicalSize;
@@ -28,6 +31,8 @@ void main() {
       MultiProvider(
         providers: [
           ChangeNotifierProvider(create: (_) => ThemeProvider(prefs)),
+          ChangeNotifierProvider(create: (_) => SettingsProvider(prefs)),
+          ChangeNotifierProvider(create: (_) => CalculatorProvider()),
           ChangeNotifierProvider(
               create: (_) => DiscountCalculatorProvider(prefs)),
           ChangeNotifierProvider(create: (_) => SalesPriceProvider(prefs)),
@@ -42,7 +47,12 @@ void main() {
               child: child!,
             );
           },
-          home: const MyHomePage(title: 'Calculadora Numix'),
+          home: enableBetaModules == null
+              ? const MyHomePage(title: 'Calculadora Numix')
+              : MyHomePage(
+                  title: 'Calculadora Numix',
+                  enableBetaModules: enableBetaModules,
+                ),
         ),
       ),
     );
@@ -58,6 +68,21 @@ void main() {
     await pumpHome(tester, prefs);
 
     expect(find.text('Panel principal'), findsOneWidget);
+    expect(find.text('Calculadora Estándar'), findsOneWidget);
+    expect(find.text('Calculadora de Descuentos'), findsOneWidget);
+    expect(find.text('Calculadora de Precios'), findsOneWidget);
+    expect(find.text('Inventario de Productos'), findsNothing);
+    expect(find.text('Historial de Ventas'), findsNothing);
+  });
+
+  testWidgets('home shows beta placeholder modules when enableBetaModules is true',
+      (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+
+    await pumpHome(tester, prefs, enableBetaModules: true);
+
+    expect(find.byType(Card), findsNWidgets(5));
+    expect(find.text('Calculadora Estándar'), findsOneWidget);
     expect(find.text('Calculadora de Descuentos'), findsOneWidget);
     expect(find.text('Calculadora de Precios'), findsOneWidget);
     expect(find.text('Inventario de Productos'), findsOneWidget);
@@ -82,7 +107,7 @@ void main() {
 
     await pumpHome(tester, prefs);
 
-    expect(find.byType(Card), findsNWidgets(4));
+    expect(find.byType(Card), findsNWidgets(3));
     final firstCardSize = tester.getSize(find.byType(Card).first);
     expect(firstCardSize.height, closeTo(124, 0.1));
   });

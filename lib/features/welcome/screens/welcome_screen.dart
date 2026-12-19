@@ -43,6 +43,8 @@ class _WelcomeScreenState extends State<WelcomeScreen>
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Scaffold(
       body: Center(
         child: FadeTransition(
@@ -50,7 +52,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.calculate, size: 100, color: Colors.blue),
+              Icon(Icons.calculate, size: 100, color: colorScheme.primary),
               const SizedBox(height: 20),
               const Text(
                 '¡Numix!', 

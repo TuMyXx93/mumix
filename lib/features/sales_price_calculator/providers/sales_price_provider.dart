@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/utils/number_sanitizer.dart';
 
 enum MarginType {
   markup,
@@ -82,9 +83,9 @@ class SalesPriceProvider extends ChangeNotifier {
       return;
     }
 
-    final cost = double.tryParse(_costInput);
-    final profitPercent = double.tryParse(_profitPercentInput);
-    final taxPercent = _taxInput.isEmpty ? 0.0 : double.tryParse(_taxInput);
+    final cost = NumberSanitizer.tryParse(_costInput);
+    final profitPercent = NumberSanitizer.tryParse(_profitPercentInput);
+    final taxPercent = _taxInput.isEmpty ? 0.0 : NumberSanitizer.tryParse(_taxInput);
 
     if (cost == null || profitPercent == null || taxPercent == null) {
       _errorMessage = "Valores numéricos inválidos";
@@ -115,8 +116,11 @@ class SalesPriceProvider extends ChangeNotifier {
       _profitAmount = _baseSalePrice! - cost;
     }
 
-    _taxAmount = _baseSalePrice! * (taxPercent / 100);
-    _finalPrice = _baseSalePrice! + _taxAmount!;
+    _baseSalePrice = NumberSanitizer.roundCommercial(_baseSalePrice!);
+    _profitAmount = NumberSanitizer.roundCommercial(_profitAmount!);
+
+    _taxAmount = NumberSanitizer.roundCommercial(_baseSalePrice! * (taxPercent / 100));
+    _finalPrice = NumberSanitizer.roundCommercial(_baseSalePrice! + _taxAmount!);
 
     notifyListeners();
   }

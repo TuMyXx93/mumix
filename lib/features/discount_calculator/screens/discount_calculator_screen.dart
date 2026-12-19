@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/debouncer.dart';
+import '../../../core/utils/number_sanitizer.dart';
+import '../../settings/providers/settings_provider.dart';
 import '../providers/discount_provider.dart';
 
 class DiscountCalculatorScreen extends StatefulWidget {
@@ -15,7 +17,6 @@ class DiscountCalculatorScreen extends StatefulWidget {
 
 class _DiscountCalculatorScreenState extends State<DiscountCalculatorScreen> {
   final _inputDebouncer = Debouncer(delay: const Duration(milliseconds: 350));
-  final _currencyFormat = NumberFormat.currency(symbol: r'$', decimalDigits: 2);
   final _originalPriceController = TextEditingController();
   final _primaryDiscountController = TextEditingController();
   final _additionalDiscountController = TextEditingController();
@@ -54,7 +55,11 @@ class _DiscountCalculatorScreenState extends State<DiscountCalculatorScreen> {
   }
 
   String _formatCurrency(double value) {
-    return _currencyFormat.format(value);
+    String symbol = r'$';
+    try {
+      symbol = Provider.of<SettingsProvider>(context, listen: false).currencySymbol;
+    } catch (_) {}
+    return CurrencyFormatter.format(value, symbol: symbol);
   }
 
   @override
@@ -73,175 +78,193 @@ class _DiscountCalculatorScreenState extends State<DiscountCalculatorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Calculadora de Descuentos'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () {
-              _originalPriceController.clear();
-              _primaryDiscountController.clear();
-              _additionalDiscountController.clear();
-              _taxController.clear();
-              context.read<DiscountCalculatorProvider>().clear();
-            },
+    String currencySymbol = r'$';
+    try {
+      currencySymbol =
+          Provider.of<SettingsProvider>(context, listen: false).currencySymbol;
+    } catch (_) {}
+
+    return GestureDetector(
+      onTap: () => FocusScope.of(context).unfocus(),
+      behavior: HitTestBehavior.opaque,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Calculadora de Descuentos'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              onPressed: () {
+                _originalPriceController.clear();
+                _primaryDiscountController.clear();
+                _additionalDiscountController.clear();
+                _taxController.clear();
+                context.read<DiscountCalculatorProvider>().clear();
+              },
+            ),
+          ],
+        ),
+        body: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            16.0,
+            16.0,
+            16.0,
+            16.0 + MediaQuery.paddingOf(context).bottom,
           ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Tipo de Descuento Toggle
-            Consumer<DiscountCalculatorProvider>(
-                builder: (context, provider, child) {
-              return Card(
-                elevation: 2,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8.0),
-                  child: Wrap(
-                    alignment: WrapAlignment.center,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      const Text('Porcentaje (%)', textAlign: TextAlign.center),
-                      Switch(
-                        value:
-                            provider.discountType == DiscountType.fixedAmount,
-                        onChanged: (value) {
-                          provider.setDiscountType(
-                            value
-                                ? DiscountType.fixedAmount
-                                : DiscountType.percentage,
-                          );
-                          if (_originalPriceController.text.isNotEmpty &&
-                              _primaryDiscountController.text.isNotEmpty) {
-                            _onInputChanged();
-                          }
-                        },
-                      ),
-                      const Text('Monto Fijo (\$)',
-                          textAlign: TextAlign.center),
-                    ],
-                  ),
-                ),
-              );
-            }),
-            const SizedBox(height: 16),
-            Card(
-              elevation: 4,
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  children: [
-                    TextFormField(
-                      controller: _originalPriceController,
-                      decoration: InputDecoration(
-                        labelText: 'Precio Original',
-                        prefixIcon: const Icon(Icons.attach_money),
-                        suffixIcon: _buildClearFieldButton(
-                          _originalPriceController,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Tipo de Descuento Toggle
+              Consumer<DiscountCalculatorProvider>(
+                  builder: (context, provider, child) {
+                return Card(
+                  elevation: 2,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8.0),
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        const Text('Porcentaje (%)', textAlign: TextAlign.center),
+                        Switch(
+                          value:
+                              provider.discountType == DiscountType.fixedAmount,
+                          onChanged: (value) {
+                            provider.setDiscountType(
+                              value
+                                  ? DiscountType.fixedAmount
+                                  : DiscountType.percentage,
+                            );
+                            if (_originalPriceController.text.isNotEmpty &&
+                                _primaryDiscountController.text.isNotEmpty) {
+                              _onInputChanged();
+                            }
+                          },
                         ),
-                      ),
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(
-                            RegExp(r'^\d*\.?\d{0,2}')),
+                        Text('Monto Fijo ($currencySymbol)',
+                            textAlign: TextAlign.center),
                       ],
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Por favor ingrese el precio';
-                        }
-                        if (double.tryParse(value) == null) {
-                          return 'Por favor ingrese un número válido';
-                        }
-                        return null;
-                      },
                     ),
-                    const SizedBox(height: 16),
-                    Consumer<DiscountCalculatorProvider>(
-                        builder: (context, provider, child) {
-                      bool isPercentage =
-                          provider.discountType == DiscountType.percentage;
-                      return TextFormField(
-                        controller: _primaryDiscountController,
+                  ),
+                );
+              }),
+              const SizedBox(height: 16),
+              Card(
+                elevation: 4,
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    children: [
+                      TextFormField(
+                        controller: _originalPriceController,
                         decoration: InputDecoration(
-                          labelText: isPercentage
-                              ? 'Descuento Principal (%)'
-                              : 'Descuento Principal (\$)',
-                          prefixIcon: Icon(
-                              isPercentage ? Icons.percent : Icons.money_off),
+                          labelText: 'Precio Original',
+                          prefixIcon: const Icon(Icons.attach_money),
                           suffixIcon: _buildClearFieldButton(
-                            _primaryDiscountController,
+                            _originalPriceController,
                           ),
                         ),
-                        keyboardType: TextInputType.number,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
                         inputFormatters: [
                           FilteringTextInputFormatter.allow(
-                              RegExp(r'^\d*\.?\d{0,2}')),
+                              RegExp(r'^\d*[\.,]?\d{0,2}')),
                         ],
                         validator: (value) {
                           if (value == null || value.isEmpty) {
-                            return 'Por favor ingrese el descuento';
+                            return 'Por favor ingrese el precio';
                           }
-                          final discount = double.tryParse(value);
-                          if (discount == null) {
+                          if (NumberSanitizer.tryParse(value) == null) {
                             return 'Por favor ingrese un número válido';
-                          }
-                          if (isPercentage &&
-                              (discount < 0 || discount > 100)) {
-                            return 'El porcentaje debe estar entre 0 y 100';
                           }
                           return null;
                         },
-                      );
-                    }),
-                    const SizedBox(height: 16),
-                    Consumer<DiscountCalculatorProvider>(
-                        builder: (context, provider, child) {
-                      bool isPercentage =
-                          provider.discountType == DiscountType.percentage;
-                      return TextFormField(
-                        controller: _additionalDiscountController,
-                        decoration: InputDecoration(
-                          labelText: isPercentage
-                              ? 'Descuento Adicional Sucesivo (%)'
-                              : 'Descuento Adicional (\$)',
-                          prefixIcon: Icon(
-                              isPercentage ? Icons.percent : Icons.money_off),
-                          suffixIcon: _buildClearFieldButton(
-                            _additionalDiscountController,
+                      ),
+                      const SizedBox(height: 16),
+                      Consumer<DiscountCalculatorProvider>(
+                          builder: (context, provider, child) {
+                        bool isPercentage =
+                            provider.discountType == DiscountType.percentage;
+                        return TextFormField(
+                          controller: _primaryDiscountController,
+                          decoration: InputDecoration(
+                            labelText: isPercentage
+                                ? 'Descuento Principal (%)'
+                                : 'Descuento Principal ($currencySymbol)',
+                            prefixIcon: Icon(
+                                isPercentage ? Icons.percent : Icons.money_off),
+                            suffixIcon: _buildClearFieldButton(
+                              _primaryDiscountController,
+                            ),
                           ),
-                          hintText: 'Opcional',
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                                RegExp(r'^\d*[\.,]?\d{0,2}')),
+                          ],
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return 'Por favor ingrese el descuento';
+                            }
+                            final discount = NumberSanitizer.tryParse(value);
+                            if (discount == null) {
+                              return 'Por favor ingrese un número válido';
+                            }
+                            if (isPercentage &&
+                                (discount < 0 || discount > 100)) {
+                              return 'El porcentaje debe estar entre 0 y 100';
+                            }
+                            return null;
+                          },
+                        );
+                      }),
+                      const SizedBox(height: 16),
+                      Consumer<DiscountCalculatorProvider>(
+                          builder: (context, provider, child) {
+                        bool isPercentage =
+                            provider.discountType == DiscountType.percentage;
+                        return TextFormField(
+                          controller: _additionalDiscountController,
+                          decoration: InputDecoration(
+                            labelText: isPercentage
+                                ? 'Descuento Adicional Sucesivo (%)'
+                                : 'Descuento Adicional ($currencySymbol)',
+                            prefixIcon: Icon(
+                                isPercentage ? Icons.percent : Icons.money_off),
+                            suffixIcon: _buildClearFieldButton(
+                              _additionalDiscountController,
+                            ),
+                            hintText: 'Opcional',
+                          ),
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                                RegExp(r'^\d*[\.,]?\d{0,2}')),
+                          ],
+                        );
+                      }),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _taxController,
+                        decoration: InputDecoration(
+                          labelText: 'Impuestos / IVA (%) (Opcional)',
+                          prefixIcon: const Icon(Icons.account_balance),
+                          suffixIcon: _buildClearFieldButton(_taxController),
                         ),
-                        keyboardType: TextInputType.number,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
                         inputFormatters: [
                           FilteringTextInputFormatter.allow(
-                              RegExp(r'^\d*\.?\d{0,2}')),
+                              RegExp(r'^\d*[\.,]?\d{0,2}')),
                         ],
-                      );
-                    }),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _taxController,
-                      decoration: InputDecoration(
-                        labelText: 'Impuestos / IVA (%) (Opcional)',
-                        prefixIcon: const Icon(Icons.account_balance),
-                        suffixIcon: _buildClearFieldButton(_taxController),
                       ),
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(
-                            RegExp(r'^\d*\.?\d{0,2}')),
-                      ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
             const SizedBox(height: 24),
             Consumer<DiscountCalculatorProvider>(
               builder: (context, provider, child) {
@@ -324,8 +347,9 @@ class _DiscountCalculatorScreenState extends State<DiscountCalculatorScreen> {
           ],
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 
   Widget _buildResultRow(String label, double value, {Color? color}) {
     return Padding(
@@ -358,7 +382,6 @@ class _DiscountCalculatorScreenState extends State<DiscountCalculatorScreen> {
       icon: const Icon(Icons.close_rounded, size: 18),
       onPressed: () {
         controller.clear();
-        _onInputChanged();
       },
     );
   }

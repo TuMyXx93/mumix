@@ -6,6 +6,8 @@ import 'core/themes/app_theme.dart';
 import 'features/welcome/screens/welcome_screen.dart';
 import 'features/discount_calculator/providers/discount_provider.dart';
 import 'features/sales_price_calculator/providers/sales_price_provider.dart';
+import 'features/settings/providers/settings_provider.dart';
+import 'features/calculator/providers/calculator_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,6 +17,8 @@ void main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeProvider(prefs)),
+        ChangeNotifierProvider(create: (_) => SettingsProvider(prefs)),
+        ChangeNotifierProvider(create: (_) => CalculatorProvider()),
         ChangeNotifierProvider(
             create: (_) => DiscountCalculatorProvider(prefs)),
         ChangeNotifierProvider(create: (_) => SalesPriceProvider(prefs)),

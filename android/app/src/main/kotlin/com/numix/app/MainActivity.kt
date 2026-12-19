@@ -1,4 +1,4 @@
-package com.example.numix
+package com.numix.app
 
 import io.flutter.embedding.android.FlutterActivity
 
