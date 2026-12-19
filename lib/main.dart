@@ -19,9 +19,44 @@ void main() async {
         ChangeNotifierProvider(create: (_) => ThemeProvider(prefs)),
         ChangeNotifierProvider(create: (_) => SettingsProvider(prefs)),
         ChangeNotifierProvider(create: (_) => CalculatorProvider()),
-        ChangeNotifierProvider(
-            create: (_) => DiscountCalculatorProvider(prefs)),
-        ChangeNotifierProvider(create: (_) => SalesPriceProvider(prefs)),
+        ChangeNotifierProxyProvider<
+          SettingsProvider,
+          DiscountCalculatorProvider
+        >(
+          create: (context) => DiscountCalculatorProvider(
+            prefs,
+            defaultTax: context.read<SettingsProvider>().defaultTax,
+          ),
+          update: (_, settings, previous) {
+            final provider =
+                previous ??
+                DiscountCalculatorProvider(
+                  prefs,
+                  defaultTax: settings.defaultTax,
+                );
+            final latestTax = settings.defaultTax;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              provider.updateDefaultTax(latestTax);
+            });
+            return provider;
+          },
+        ),
+        ChangeNotifierProxyProvider<SettingsProvider, SalesPriceProvider>(
+          create: (context) => SalesPriceProvider(
+            prefs,
+            defaultTax: context.read<SettingsProvider>().defaultTax,
+          ),
+          update: (_, settings, previous) {
+            final provider =
+                previous ??
+                SalesPriceProvider(prefs, defaultTax: settings.defaultTax);
+            final latestTax = settings.defaultTax;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              provider.updateDefaultTax(latestTax);
+            });
+            return provider;
+          },
+        ),
       ],
       child: const MyApp(),
     ),
@@ -38,8 +73,9 @@ class MyApp extends StatelessWidget {
         return MaterialApp(
           title: 'Numix',
           debugShowCheckedModeBanner: false,
-          themeMode:
-              themeProvider.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+          themeMode: themeProvider.isDarkMode
+              ? ThemeMode.dark
+              : ThemeMode.light,
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           home: const WelcomeScreen(),

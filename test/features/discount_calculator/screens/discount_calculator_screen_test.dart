@@ -11,36 +11,84 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('DiscountCalculatorScreen renders inputs and computes discount correctly', (tester) async {
-    final prefs = await SharedPreferences.getInstance();
+  testWidgets(
+    'renders inputs, pastes COP values, and reacts to currency changes',
+    (tester) async {
+      final prefs = await SharedPreferences.getInstance();
+      final settingsProvider = SettingsProvider(prefs);
 
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          ChangeNotifierProvider(create: (_) => DiscountCalculatorProvider(prefs)),
-          ChangeNotifierProvider(create: (_) => SettingsProvider(prefs)),
-        ],
-        child: const MaterialApp(
-          home: DiscountCalculatorScreen(),
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(
+              create: (_) => DiscountCalculatorProvider(prefs),
+            ),
+            ChangeNotifierProvider.value(value: settingsProvider),
+          ],
+          child: const MaterialApp(home: DiscountCalculatorScreen()),
         ),
-      ),
-    );
+      );
 
-    expect(find.text('Calculadora de Descuentos'), findsOneWidget);
-    expect(find.text('Precio Original'), findsOneWidget);
+      final originalPriceField = find.widgetWithText(
+        TextFormField,
+        'Precio Original',
+      );
+      await tester.enterText(originalPriceField, r'$ 50.000');
 
-    // Enter original price = 100
-    final originalPriceField = find.widgetWithText(TextFormField, 'Precio Original');
-    await tester.enterText(originalPriceField, '100');
+      final discountField = find.widgetWithText(
+        TextFormField,
+        'Descuento Principal (%)',
+      );
+      await tester.enterText(discountField, '20');
 
-    // Enter discount % = 20
-    final discountField = find.widgetWithText(TextFormField, 'Descuento Principal (%)');
-    await tester.enterText(discountField, '20');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
 
-    // Advance past 350ms debouncer
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pumpAndSettle();
+      expect(find.textContaining(r'$ 40.000,00'), findsWidgets);
 
-    expect(find.textContaining('80'), findsWidgets);
-  });
+      await settingsProvider.setCurrencySymbol('COP');
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('COP 40.000,00'), findsWidgets);
+    },
+  );
+
+  testWidgets(
+    'restores defaultTax without overwriting draft and resets on refresh',
+    (tester) async {
+      final prefs = await SharedPreferences.getInstance();
+      final discountProvider = DiscountCalculatorProvider(
+        prefs,
+        defaultTax: 19,
+      );
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: discountProvider),
+            ChangeNotifierProvider(create: (_) => SettingsProvider(prefs)),
+          ],
+          child: const MaterialApp(home: DiscountCalculatorScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final taxField = find.widgetWithText(
+        TextFormField,
+        'Impuestos / IVA (%) (Opcional)',
+      );
+      expect(tester.widget<TextFormField>(taxField).controller!.text, '19');
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Precio Original'),
+        '100',
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byIcon(Icons.refresh));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<TextFormField>(taxField).controller!.text, '19');
+      expect(discountProvider.finalPrice, isNull);
+    },
+  );
 }

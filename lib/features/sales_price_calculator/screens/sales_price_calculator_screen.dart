@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../../core/utils/commercial_number_input_formatter.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/debouncer.dart';
 import '../../../core/utils/number_sanitizer.dart';
@@ -21,6 +21,8 @@ class _SalesPriceCalculatorScreenState
   final _costController = TextEditingController();
   final _profitController = TextEditingController();
   final _taxController = TextEditingController();
+  final _numberFormatter = CommercialNumberInputFormatter();
+  bool _isRestoring = false;
 
   @override
   void initState() {
@@ -29,32 +31,37 @@ class _SalesPriceCalculatorScreenState
     _profitController.addListener(_onInputChanged);
     _taxController.addListener(_onInputChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final provider = context.read<SalesPriceProvider>();
-      if (provider.costInput.isNotEmpty) {
-        _costController.text = provider.costInput;
-        _profitController.text = provider.profitPercentInput;
-        _taxController.text = provider.taxInput;
+      _isRestoring = true;
+      try {
+        if (provider.costInput.isNotEmpty) {
+          _costController.text = provider.costInput;
+          _profitController.text = provider.profitPercentInput;
+        }
+        if (provider.taxInput.isNotEmpty) {
+          _taxController.text = provider.taxInput;
+        }
+      } finally {
+        _isRestoring = false;
       }
     });
   }
 
   void _onInputChanged() {
+    if (_isRestoring) return;
     _inputDebouncer.run(_calculateSalePrice);
   }
 
   void _calculateSalePrice() {
     context.read<SalesPriceProvider>().calculatePrice(
-          costStr: _costController.text,
-          profitPercentStr: _profitController.text,
-          taxStr: _taxController.text,
-        );
+      costStr: _costController.text,
+      profitPercentStr: _profitController.text,
+      taxStr: _taxController.text,
+    );
   }
 
-  String _formatCurrency(double value) {
-    String symbol = r'$';
-    try {
-      symbol = Provider.of<SettingsProvider>(context, listen: false).currencySymbol;
-    } catch (_) {}
+  String _formatCurrency(double value, String symbol) {
     return CurrencyFormatter.format(value, symbol: symbol);
   }
 
@@ -72,6 +79,10 @@ class _SalesPriceCalculatorScreenState
 
   @override
   Widget build(BuildContext context) {
+    final currencySymbol = context.select<SettingsProvider, String>(
+      (s) => s.currencySymbol,
+    );
+
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       behavior: HitTestBehavior.opaque,
@@ -82,10 +93,18 @@ class _SalesPriceCalculatorScreenState
             IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: () {
-                _costController.clear();
-                _profitController.clear();
-                _taxController.clear();
-                context.read<SalesPriceProvider>().clear();
+                _inputDebouncer.dispose();
+                _isRestoring = true;
+                try {
+                  _costController.clear();
+                  _profitController.clear();
+                  _taxController.clear();
+                  final provider = context.read<SalesPriceProvider>();
+                  provider.clear();
+                  _taxController.text = provider.taxInput;
+                } finally {
+                  _isRestoring = false;
+                }
               },
             ),
           ],
@@ -101,37 +120,40 @@ class _SalesPriceCalculatorScreenState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Tipo de Margen Toggle
-              Consumer<SalesPriceProvider>(builder: (context, provider, child) {
-                return Card(
-                  elevation: 2,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8.0),
-                    child: Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        const Text('Sobre Costo', textAlign: TextAlign.center),
-                        Switch(
-                          value: provider.marginType == MarginType.margin,
-                          onChanged: (value) {
-                            provider.setMarginType(
-                              value ? MarginType.margin : MarginType.markup,
-                            );
-                            if (_costController.text.isNotEmpty &&
-                                _profitController.text.isNotEmpty) {
-                              _onInputChanged();
-                            }
-                          },
-                        ),
-                        const Text('Sobre Venta (Pro)',
-                            textAlign: TextAlign.center),
-                      ],
+              Consumer<SalesPriceProvider>(
+                builder: (context, provider, child) {
+                  return Card(
+                    elevation: 2,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8.0),
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          const Text(
+                            'Sobre Costo',
+                            textAlign: TextAlign.center,
+                          ),
+                          Switch(
+                            value: provider.marginType == MarginType.margin,
+                            onChanged: (value) {
+                              provider.setMarginType(
+                                value ? MarginType.margin : MarginType.markup,
+                              );
+                            },
+                          ),
+                          const Text(
+                            'Sobre Venta (Pro)',
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              }),
+                  );
+                },
+              ),
               const SizedBox(height: 16),
               Card(
                 elevation: 4,
@@ -147,11 +169,9 @@ class _SalesPriceCalculatorScreenState
                           suffixIcon: _buildClearFieldButton(_costController),
                         ),
                         keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                              RegExp(r'^\d*[\.,]?\d{0,2}')),
-                        ],
+                          decimal: true,
+                        ),
+                        inputFormatters: [_numberFormatter],
                         validator: (value) {
                           if (value == null || value.isEmpty) {
                             return 'Por favor ingrese el costo';
@@ -171,11 +191,9 @@ class _SalesPriceCalculatorScreenState
                           suffixIcon: _buildClearFieldButton(_profitController),
                         ),
                         keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                              RegExp(r'^\d*[\.,]?\d{0,2}')),
-                        ],
+                          decimal: true,
+                        ),
+                        inputFormatters: [_numberFormatter],
                         validator: (value) {
                           if (value == null || value.isEmpty) {
                             return 'Por favor ingrese el porcentaje';
@@ -195,107 +213,113 @@ class _SalesPriceCalculatorScreenState
                           suffixIcon: _buildClearFieldButton(_taxController),
                         ),
                         keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                              RegExp(r'^\d*[\.,]?\d{0,2}')),
-                        ],
+                          decimal: true,
+                        ),
+                        inputFormatters: [_numberFormatter],
                       ),
                     ],
                   ),
                 ),
               ),
-            const SizedBox(height: 24),
-            Consumer<SalesPriceProvider>(
-              builder: (context, provider, child) {
-                return AnimatedSize(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOut,
-                  child: Column(
-                    children: [
-                      if (provider.errorMessage != null)
-                        Card(
-                          color: Theme.of(context).colorScheme.errorContainer,
-                          child: Padding(
-                            padding: const EdgeInsets.all(16.0),
-                            child: Text(
-                              provider.errorMessage!,
-                              style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error),
-                              textAlign: TextAlign.center,
+              const SizedBox(height: 24),
+              Consumer<SalesPriceProvider>(
+                builder: (context, provider, child) {
+                  return AnimatedSize(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOut,
+                    child: Column(
+                      children: [
+                        if (provider.errorMessage != null)
+                          Card(
+                            color: Theme.of(context).colorScheme.errorContainer,
+                            child: Padding(
+                              padding: const EdgeInsets.all(16.0),
+                              child: Text(
+                                provider.errorMessage!,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
                             ),
                           ),
-                        ),
-                      if (provider.finalPrice != null)
-                        Card(
-                          elevation: 4,
-                          color: Theme.of(context).colorScheme.primaryContainer,
-                          child: Padding(
-                            padding: const EdgeInsets.all(16.0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Text(
-                                  'Resumen Financiero',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleLarge
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                  textAlign: TextAlign.center,
-                                ),
-                                const Divider(),
-                                _buildResultRow('Precio sin impuestos:',
-                                    provider.baseSalePrice!),
-                                _buildResultRow(
-                                    'Ganancia Neta:', provider.profitAmount!),
-                                if (provider.taxAmount! > 0)
+                        if (provider.finalPrice != null)
+                          Card(
+                            elevation: 4,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.primaryContainer,
+                            child: Padding(
+                              padding: const EdgeInsets.all(16.0),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Text(
+                                    'Resumen Financiero',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge
+                                        ?.copyWith(fontWeight: FontWeight.bold),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  const Divider(),
                                   _buildResultRow(
-                                      'Impuestos:', provider.taxAmount!),
-                                const Divider(),
-                                Text(
-                                  'Precio Final (Venta): ${_formatCurrency(provider.finalPrice!)}',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineSmall
-                                      ?.copyWith(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                  textAlign: TextAlign.center,
-                                ),
-                              ],
+                                    'Precio sin impuestos:',
+                                    provider.baseSalePrice!,
+                                    currencySymbol,
+                                  ),
+                                  _buildResultRow(
+                                    'Ganancia Neta:',
+                                    provider.profitAmount!,
+                                    currencySymbol,
+                                  ),
+                                  if (provider.taxAmount! > 0)
+                                    _buildResultRow(
+                                      'Impuestos:',
+                                      provider.taxAmount!,
+                                      currencySymbol,
+                                    ),
+                                  const Divider(),
+                                  Text(
+                                    'Precio Final (Venta): ${_formatCurrency(provider.finalPrice!, currencySymbol)}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .headlineSmall
+                                        ?.copyWith(
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.primary,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ],
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
-  Widget _buildResultRow(String label, double value) {
+  Widget _buildResultRow(String label, double value, String currencySymbol) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4.0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Expanded(
-            child: Text(label, style: const TextStyle(fontSize: 16)),
-          ),
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 16))),
           const SizedBox(width: 12),
           Flexible(
             child: Text(
-              _formatCurrency(value),
+              _formatCurrency(value, currencySymbol),
               textAlign: TextAlign.right,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),

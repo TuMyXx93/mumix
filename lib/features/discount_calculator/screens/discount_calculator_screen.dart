@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../../core/utils/commercial_number_input_formatter.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/debouncer.dart';
 import '../../../core/utils/number_sanitizer.dart';
@@ -21,6 +21,8 @@ class _DiscountCalculatorScreenState extends State<DiscountCalculatorScreen> {
   final _primaryDiscountController = TextEditingController();
   final _additionalDiscountController = TextEditingController();
   final _taxController = TextEditingController();
+  final _numberFormatter = CommercialNumberInputFormatter();
+  bool _isRestoring = false;
 
   @override
   void initState() {
@@ -31,34 +33,39 @@ class _DiscountCalculatorScreenState extends State<DiscountCalculatorScreen> {
     _taxController.addListener(_onInputChanged);
     // Restaurar los valores guardados en el Provider al volver a entrar a la pantalla
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final provider = context.read<DiscountCalculatorProvider>();
-      if (provider.originalPriceInput.isNotEmpty) {
-        _originalPriceController.text = provider.originalPriceInput;
-        _primaryDiscountController.text = provider.primaryDiscountInput;
-        _additionalDiscountController.text = provider.additionalDiscountInput;
-        _taxController.text = provider.taxInput;
+      _isRestoring = true;
+      try {
+        if (provider.originalPriceInput.isNotEmpty) {
+          _originalPriceController.text = provider.originalPriceInput;
+          _primaryDiscountController.text = provider.primaryDiscountInput;
+          _additionalDiscountController.text = provider.additionalDiscountInput;
+        }
+        if (provider.taxInput.isNotEmpty) {
+          _taxController.text = provider.taxInput;
+        }
+      } finally {
+        _isRestoring = false;
       }
     });
   }
 
   void _onInputChanged() {
+    if (_isRestoring) return;
     _inputDebouncer.run(_calculateDiscount);
   }
 
   void _calculateDiscount() {
     context.read<DiscountCalculatorProvider>().calculateDiscount(
-          originalPriceStr: _originalPriceController.text,
-          primaryDiscountStr: _primaryDiscountController.text,
-          additionalDiscountStr: _additionalDiscountController.text,
-          taxStr: _taxController.text,
-        );
+      originalPriceStr: _originalPriceController.text,
+      primaryDiscountStr: _primaryDiscountController.text,
+      additionalDiscountStr: _additionalDiscountController.text,
+      taxStr: _taxController.text,
+    );
   }
 
-  String _formatCurrency(double value) {
-    String symbol = r'$';
-    try {
-      symbol = Provider.of<SettingsProvider>(context, listen: false).currencySymbol;
-    } catch (_) {}
+  String _formatCurrency(double value, String symbol) {
     return CurrencyFormatter.format(value, symbol: symbol);
   }
 
@@ -78,11 +85,9 @@ class _DiscountCalculatorScreenState extends State<DiscountCalculatorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    String currencySymbol = r'$';
-    try {
-      currencySymbol =
-          Provider.of<SettingsProvider>(context, listen: false).currencySymbol;
-    } catch (_) {}
+    final currencySymbol = context.select<SettingsProvider, String>(
+      (s) => s.currencySymbol,
+    );
 
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
@@ -94,11 +99,19 @@ class _DiscountCalculatorScreenState extends State<DiscountCalculatorScreen> {
             IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: () {
-                _originalPriceController.clear();
-                _primaryDiscountController.clear();
-                _additionalDiscountController.clear();
-                _taxController.clear();
-                context.read<DiscountCalculatorProvider>().clear();
+                _inputDebouncer.dispose();
+                _isRestoring = true;
+                try {
+                  _originalPriceController.clear();
+                  _primaryDiscountController.clear();
+                  _additionalDiscountController.clear();
+                  _taxController.clear();
+                  final provider = context.read<DiscountCalculatorProvider>();
+                  provider.clear();
+                  _taxController.text = provider.taxInput;
+                } finally {
+                  _isRestoring = false;
+                }
               },
             ),
           ],
@@ -115,40 +128,43 @@ class _DiscountCalculatorScreenState extends State<DiscountCalculatorScreen> {
             children: [
               // Tipo de Descuento Toggle
               Consumer<DiscountCalculatorProvider>(
-                  builder: (context, provider, child) {
-                return Card(
-                  elevation: 2,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8.0),
-                    child: Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        const Text('Porcentaje (%)', textAlign: TextAlign.center),
-                        Switch(
-                          value:
-                              provider.discountType == DiscountType.fixedAmount,
-                          onChanged: (value) {
-                            provider.setDiscountType(
-                              value
-                                  ? DiscountType.fixedAmount
-                                  : DiscountType.percentage,
-                            );
-                            if (_originalPriceController.text.isNotEmpty &&
-                                _primaryDiscountController.text.isNotEmpty) {
-                              _onInputChanged();
-                            }
-                          },
-                        ),
-                        Text('Monto Fijo ($currencySymbol)',
-                            textAlign: TextAlign.center),
-                      ],
+                builder: (context, provider, child) {
+                  return Card(
+                    elevation: 2,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8.0),
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          const Text(
+                            'Porcentaje (%)',
+                            textAlign: TextAlign.center,
+                          ),
+                          Switch(
+                            value:
+                                provider.discountType ==
+                                DiscountType.fixedAmount,
+                            onChanged: (value) {
+                              provider.setDiscountType(
+                                value
+                                    ? DiscountType.fixedAmount
+                                    : DiscountType.percentage,
+                              );
+                            },
+                          ),
+                          Text(
+                            'Monto Fijo ($currencySymbol)',
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              }),
+                  );
+                },
+              ),
               const SizedBox(height: 16),
               Card(
                 elevation: 4,
@@ -166,11 +182,9 @@ class _DiscountCalculatorScreenState extends State<DiscountCalculatorScreen> {
                           ),
                         ),
                         keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                              RegExp(r'^\d*[\.,]?\d{0,2}')),
-                        ],
+                          decimal: true,
+                        ),
+                        inputFormatters: [_numberFormatter],
                         validator: (value) {
                           if (value == null || value.isEmpty) {
                             return 'Por favor ingrese el precio';
@@ -183,69 +197,69 @@ class _DiscountCalculatorScreenState extends State<DiscountCalculatorScreen> {
                       ),
                       const SizedBox(height: 16),
                       Consumer<DiscountCalculatorProvider>(
-                          builder: (context, provider, child) {
-                        bool isPercentage =
-                            provider.discountType == DiscountType.percentage;
-                        return TextFormField(
-                          controller: _primaryDiscountController,
-                          decoration: InputDecoration(
-                            labelText: isPercentage
-                                ? 'Descuento Principal (%)'
-                                : 'Descuento Principal ($currencySymbol)',
-                            prefixIcon: Icon(
-                                isPercentage ? Icons.percent : Icons.money_off),
-                            suffixIcon: _buildClearFieldButton(
-                              _primaryDiscountController,
+                        builder: (context, provider, child) {
+                          bool isPercentage =
+                              provider.discountType == DiscountType.percentage;
+                          return TextFormField(
+                            controller: _primaryDiscountController,
+                            decoration: InputDecoration(
+                              labelText: isPercentage
+                                  ? 'Descuento Principal (%)'
+                                  : 'Descuento Principal ($currencySymbol)',
+                              prefixIcon: Icon(
+                                isPercentage ? Icons.percent : Icons.money_off,
+                              ),
+                              suffixIcon: _buildClearFieldButton(
+                                _primaryDiscountController,
+                              ),
                             ),
-                          ),
-                          keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true),
-                          inputFormatters: [
-                            FilteringTextInputFormatter.allow(
-                                RegExp(r'^\d*[\.,]?\d{0,2}')),
-                          ],
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'Por favor ingrese el descuento';
-                            }
-                            final discount = NumberSanitizer.tryParse(value);
-                            if (discount == null) {
-                              return 'Por favor ingrese un número válido';
-                            }
-                            if (isPercentage &&
-                                (discount < 0 || discount > 100)) {
-                              return 'El porcentaje debe estar entre 0 y 100';
-                            }
-                            return null;
-                          },
-                        );
-                      }),
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            inputFormatters: [_numberFormatter],
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return 'Por favor ingrese el descuento';
+                              }
+                              final discount = NumberSanitizer.tryParse(value);
+                              if (discount == null) {
+                                return 'Por favor ingrese un número válido';
+                              }
+                              if (isPercentage &&
+                                  (discount < 0 || discount > 100)) {
+                                return 'El porcentaje debe estar entre 0 y 100';
+                              }
+                              return null;
+                            },
+                          );
+                        },
+                      ),
                       const SizedBox(height: 16),
                       Consumer<DiscountCalculatorProvider>(
-                          builder: (context, provider, child) {
-                        bool isPercentage =
-                            provider.discountType == DiscountType.percentage;
-                        return TextFormField(
-                          controller: _additionalDiscountController,
-                          decoration: InputDecoration(
-                            labelText: isPercentage
-                                ? 'Descuento Adicional Sucesivo (%)'
-                                : 'Descuento Adicional ($currencySymbol)',
-                            prefixIcon: Icon(
-                                isPercentage ? Icons.percent : Icons.money_off),
-                            suffixIcon: _buildClearFieldButton(
-                              _additionalDiscountController,
+                        builder: (context, provider, child) {
+                          bool isPercentage =
+                              provider.discountType == DiscountType.percentage;
+                          return TextFormField(
+                            controller: _additionalDiscountController,
+                            decoration: InputDecoration(
+                              labelText: isPercentage
+                                  ? 'Descuento Adicional Sucesivo (%)'
+                                  : 'Descuento Adicional ($currencySymbol)',
+                              prefixIcon: Icon(
+                                isPercentage ? Icons.percent : Icons.money_off,
+                              ),
+                              suffixIcon: _buildClearFieldButton(
+                                _additionalDiscountController,
+                              ),
+                              hintText: 'Opcional',
                             ),
-                            hintText: 'Opcional',
-                          ),
-                          keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true),
-                          inputFormatters: [
-                            FilteringTextInputFormatter.allow(
-                                RegExp(r'^\d*[\.,]?\d{0,2}')),
-                          ],
-                        );
-                      }),
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            inputFormatters: [_numberFormatter],
+                          );
+                        },
+                      ),
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _taxController,
@@ -255,120 +269,139 @@ class _DiscountCalculatorScreenState extends State<DiscountCalculatorScreen> {
                           suffixIcon: _buildClearFieldButton(_taxController),
                         ),
                         keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                              RegExp(r'^\d*[\.,]?\d{0,2}')),
-                        ],
+                          decimal: true,
+                        ),
+                        inputFormatters: [_numberFormatter],
                       ),
                     ],
                   ),
                 ),
               ),
-            const SizedBox(height: 24),
-            Consumer<DiscountCalculatorProvider>(
-              builder: (context, provider, child) {
-                return AnimatedSize(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOut,
-                  child: Column(
-                    children: [
-                      if (provider.errorMessage != null)
-                        Card(
-                          color: Theme.of(context).colorScheme.errorContainer,
-                          child: Padding(
-                            padding: const EdgeInsets.all(16.0),
-                            child: Text(
-                              provider.errorMessage!,
-                              style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error),
-                              textAlign: TextAlign.center,
+              const SizedBox(height: 24),
+              Consumer<DiscountCalculatorProvider>(
+                builder: (context, provider, child) {
+                  return AnimatedSize(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOut,
+                    child: Column(
+                      children: [
+                        if (provider.errorMessage != null)
+                          Card(
+                            color: Theme.of(context).colorScheme.errorContainer,
+                            child: Padding(
+                              padding: const EdgeInsets.all(16.0),
+                              child: Text(
+                                provider.errorMessage!,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
                             ),
                           ),
-                        ),
-                      if (provider.finalPrice != null &&
-                          provider.savedAmount != null)
-                        Card(
-                          elevation: 4,
-                          color: Theme.of(context).colorScheme.primaryContainer,
-                          child: Padding(
-                            padding: const EdgeInsets.all(16.0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Text(
-                                  'Resumen del Descuento',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleLarge
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                  textAlign: TextAlign.center,
-                                ),
-                                const Divider(),
-                                _buildResultRow('Precio Original:',
-                                    provider.originalPrice ?? 0.0),
-                                _buildResultRow(
-                                    'Total Ahorrado:', provider.savedAmount!,
-                                    color:
-                                        Theme.of(context).colorScheme.primary),
-                                if (provider.taxAmount! > 0) ...[
+                        if (provider.finalPrice != null &&
+                            provider.savedAmount != null)
+                          Card(
+                            elevation: 4,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.primaryContainer,
+                            child: Padding(
+                              padding: const EdgeInsets.all(16.0),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Text(
+                                    'Resumen del Descuento',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge
+                                        ?.copyWith(fontWeight: FontWeight.bold),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  const Divider(),
                                   _buildResultRow(
-                                      'Subtotal:', provider.subtotal!),
+                                    'Precio Original:',
+                                    provider.originalPrice ?? 0.0,
+                                    currencySymbol,
+                                  ),
                                   _buildResultRow(
-                                      'Impuestos:', provider.taxAmount!,
-                                      color:
-                                          Theme.of(context).colorScheme.error),
+                                    'Total Ahorrado:',
+                                    provider.savedAmount!,
+                                    currencySymbol,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.primary,
+                                  ),
+                                  if (provider.taxAmount! > 0) ...[
+                                    _buildResultRow(
+                                      'Subtotal:',
+                                      provider.subtotal!,
+                                      currencySymbol,
+                                    ),
+                                    _buildResultRow(
+                                      'Impuestos:',
+                                      provider.taxAmount!,
+                                      currencySymbol,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.error,
+                                    ),
+                                  ],
+                                  const Divider(),
+                                  Text(
+                                    'Precio Final a Pagar: ${_formatCurrency(provider.finalPrice!, currencySymbol)}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .headlineSmall
+                                        ?.copyWith(
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.primary,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                    textAlign: TextAlign.center,
+                                  ),
                                 ],
-                                const Divider(),
-                                Text(
-                                  'Precio Final a Pagar: ${_formatCurrency(provider.finalPrice!)}',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineSmall
-                                      ?.copyWith(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                  textAlign: TextAlign.center,
-                                ),
-                              ],
+                              ),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ],
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
-  Widget _buildResultRow(String label, double value, {Color? color}) {
+  Widget _buildResultRow(
+    String label,
+    double value,
+    String currencySymbol, {
+    Color? color,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4.0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Expanded(
-            child: Text(label, style: const TextStyle(fontSize: 16)),
-          ),
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 16))),
           const SizedBox(width: 12),
           Flexible(
             child: Text(
               (color == Theme.of(context).colorScheme.primary ? '-' : '') +
-                  _formatCurrency(value),
+                  _formatCurrency(value, currencySymbol),
               textAlign: TextAlign.right,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                  fontSize: 16, fontWeight: FontWeight.w600, color: color),
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
             ),
           ),
         ],

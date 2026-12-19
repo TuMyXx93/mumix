@@ -1,21 +1,42 @@
 import 'package:flutter/foundation.dart';
 import 'package:math_expressions/math_expressions.dart';
+import '../../../core/utils/exact_decimal.dart';
 
 class CalculatorProvider extends ChangeNotifier {
   String _expression = '';
   String _result = '0';
+  bool _hasError = false;
   final GrammarParser _parser = GrammarParser();
   final RealEvaluator _evaluator = RealEvaluator();
 
   String get expression => _expression;
   String get result => _result;
+  bool get hasError => _hasError;
 
-  static const _operators = ['+', '-', '×', '÷', '%'];
+  static const List<String> _binaryOperators = ['+', '-', '×', '÷'];
+  static final RegExp _digitOrDotPattern = RegExp(r'^[\d.]+$');
 
   void append(String value) {
-    if (_result == 'Error') {
+    if (_hasError) {
       _expression = '';
       _result = '0';
+      _hasError = false;
+    }
+
+    // Postfix commercial percentage operator
+    if (value == '%') {
+      if (_expression.isEmpty) return;
+      final lastChar = _expression[_expression.length - 1];
+      if (!RegExp(r'\d').hasMatch(lastChar)) return;
+      _expression += '%';
+      _calculatePreview();
+      notifyListeners();
+      return;
+    }
+
+    // Prevent typing digits or decimal dot directly after a postfix `%`
+    if (_expression.endsWith('%') && _digitOrDotPattern.hasMatch(value)) {
+      return;
     }
 
     // Prevent duplicate consecutive dots in current number segment
@@ -42,8 +63,8 @@ class CalculatorProvider extends ChangeNotifier {
       }
     }
 
-    // Replace operator if another operator is tapped immediately
-    if (_operators.contains(value)) {
+    // Handle binary operators and protect leading unary minus
+    if (_binaryOperators.contains(value)) {
       if (_expression.isEmpty) {
         if (value == '-') {
           _expression = '-';
@@ -51,9 +72,13 @@ class CalculatorProvider extends ChangeNotifier {
         }
         return;
       }
+      if (_expression == '-') {
+        return;
+      }
       final lastChar = _expression[_expression.length - 1];
-      if (_operators.contains(lastChar)) {
+      if (_binaryOperators.contains(lastChar)) {
         _expression = _expression.substring(0, _expression.length - 1) + value;
+        _calculatePreview();
         notifyListeners();
         return;
       }
@@ -67,12 +92,14 @@ class CalculatorProvider extends ChangeNotifier {
   void clear() {
     _expression = '';
     _result = '0';
+    _hasError = false;
     notifyListeners();
   }
 
   void delete() {
     if (_expression.isNotEmpty) {
       _expression = _expression.substring(0, _expression.length - 1);
+      _hasError = false;
       if (_expression.isEmpty) {
         _result = '0';
       } else {
@@ -91,53 +118,150 @@ class CalculatorProvider extends ChangeNotifier {
     if (_expression.isEmpty) return;
 
     try {
-      // Replace display symbols with math expressions symbols
       String evalExpr = _expression
           .replaceAll('×', '*')
           .replaceAll('÷', '/')
           .replaceAll(',', '.');
 
-      // Prevent evaluating if it ends with an operator to avoid FormatException during preview
-      if (evalExpr.endsWith('+') ||
+      final endsWithBinaryOperator =
+          evalExpr.endsWith('+') ||
           evalExpr.endsWith('-') ||
           evalExpr.endsWith('*') ||
-          evalExpr.endsWith('/') ||
-          evalExpr.endsWith('%')) {
+          evalExpr.endsWith('/');
+
+      if (endsWithBinaryOperator) {
         if (finalCalculation) {
           _result = 'Error';
+          _hasError = true;
+          notifyListeners();
+          return;
+        }
+        evalExpr = evalExpr.replaceFirst(RegExp(r'[+\-*/]+$'), '');
+        if (evalExpr.isEmpty) {
+          _result = '0';
+          return;
+        }
+      }
+
+      final processedExpr = _preprocessPercentages(evalExpr);
+      if (processedExpr == null) {
+        if (finalCalculation) {
+          _result = 'Error';
+          _hasError = true;
           notifyListeners();
         }
         return;
       }
 
-      final exp = _parser.parse(evalExpr);
+      final exp = _parser.parse(processedExpr);
       final num evalNum = _evaluator.evaluate(exp);
       final double eval = evalNum.toDouble();
 
-      // Clean up the output
-      if (eval.isNaN || eval.isInfinite) {
-        _result = 'Error';
-      } else if (eval == eval.toInt()) {
-        _result = eval.toInt().toString();
-      } else {
-        // Prevent precision loss trailing zeros
-        _result = eval
-            .toStringAsFixed(6)
-            .replaceAll(RegExp(r'0*$'), '')
-            .replaceAll(RegExp(r'\.$'), '');
+      if (!eval.isFinite) {
+        if (finalCalculation) {
+          _result = 'Error';
+          _hasError = true;
+          notifyListeners();
+        }
+        return;
       }
 
-      if (finalCalculation && _result != 'Error') {
+      _result = _formatResult(eval);
+      _hasError = false;
+
+      if (finalCalculation) {
         _expression = _result;
       }
-    } catch (e) {
+    } catch (_) {
       if (finalCalculation) {
         _result = 'Error';
+        _hasError = true;
       }
     }
 
     if (finalCalculation) {
       notifyListeners();
     }
+  }
+
+  /// Converts postfix commercial percentages into standard arithmetic:
+  /// - `50%` -> `(50/100)`
+  /// - `200+10%` -> `220` (`200 + 200 * 10 / 100`)
+  /// - `200-10%` -> `180` (`200 - 200 * 10 / 100`)
+  /// - `200*10%` -> `200*(10/100)`
+  /// - `200/50%` -> `200/(50/100)`
+  String? _preprocessPercentages(String rawExpr) {
+    var expr = rawExpr;
+
+    while (expr.contains('%')) {
+      final pctIdx = expr.indexOf('%');
+      var numStart = pctIdx;
+      while (numStart > 0 && RegExp(r'[\d.]').hasMatch(expr[numStart - 1])) {
+        numStart--;
+      }
+
+      final pctNumStr = expr.substring(numStart, pctIdx);
+      final pctExact = ExactDecimal.tryParseCanonical(pctNumStr);
+      if (pctNumStr.isEmpty || pctExact == null) {
+        return null;
+      }
+
+      if (numStart == 0) {
+        expr = '($pctNumStr/100)${expr.substring(pctIdx + 1)}';
+        continue;
+      }
+
+      final prevOp = expr[numStart - 1];
+      if (prevOp == '*' || prevOp == '/') {
+        expr =
+            '${expr.substring(0, numStart)}($pctNumStr/100)${expr.substring(pctIdx + 1)}';
+        continue;
+      }
+
+      if (prevOp == '+' || prevOp == '-') {
+        final baseExpr = expr.substring(0, numStart - 1);
+        if (baseExpr.isEmpty) {
+          expr =
+              '${expr.substring(0, numStart)}($pctNumStr/100)${expr.substring(pctIdx + 1)}';
+          continue;
+        }
+
+        final baseParsed = _parser.parse(baseExpr);
+        final baseNum = _evaluator.evaluate(baseParsed).toDouble();
+        if (!baseNum.isFinite) return null;
+
+        final baseExact = ExactDecimal.fromDouble(baseNum);
+        if (baseExact == null) return null;
+
+        final delta = baseExact * pctExact.divideByPowerOfTen(2);
+        final combined = prevOp == '+' ? baseExact + delta : baseExact - delta;
+        expr =
+            '${combined.toCanonicalString(stripTrailingZeros: true)}${expr.substring(pctIdx + 1)}';
+        continue;
+      }
+
+      return null;
+    }
+
+    return expr;
+  }
+
+  String _formatResult(double eval) {
+    if (!eval.isFinite) return 'Error';
+    if (eval == 0.0) return '0';
+
+    final absEval = eval.abs();
+    if (absEval < 1e-6 || absEval >= 1e12) {
+      final expStr = eval.toStringAsExponential(6);
+      final parts = expStr.split('e');
+      final mantissa = parts[0]
+          .replaceFirst(RegExp(r'0+$'), '')
+          .replaceFirst(RegExp(r'\.$'), '');
+      return '${mantissa}e${parts[1]}';
+    }
+
+    final exact = ExactDecimal.tryParseCanonical(eval.toStringAsPrecision(12));
+    if (exact == null) return eval.toString();
+    return exact.toCanonicalString(stripTrailingZeros: true);
   }
 }
