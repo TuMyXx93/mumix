@@ -186,6 +186,59 @@ void main() {
     });
 
     test(
+      'continues calculations accurately after scientific notation results',
+      () {
+        _type(provider, '1÷10000000');
+        provider.calculate();
+        expect(provider.result, '1e-7');
+
+        provider.append('.');
+        expect(provider.expression, '1e-7');
+
+        _type(provider, '×10');
+        provider.calculate();
+        expect(provider.result, '0.000001');
+
+        provider.clear();
+        _type(provider, '1÷10000000');
+        provider.calculate();
+        _type(provider, '+1');
+        provider.calculate();
+        expect(provider.result, '1.0000001');
+
+        provider.clear();
+        _type(provider, '1000000×1000000');
+        provider.calculate();
+        expect(provider.result, '1e+12');
+        _type(provider, '×2');
+        provider.calculate();
+        expect(provider.result, '2e+12');
+      },
+    );
+
+    test(
+      'handles percentage non-finite base and malformed scientific tokens safely',
+      () {
+        _type(provider, '5÷0+10%');
+        provider.calculate();
+        expect(provider.result, 'Error');
+        expect(provider.hasError, isTrue);
+
+        provider.clear();
+        _type(provider, '1e');
+        provider.calculate();
+        expect(provider.result, 'Error');
+        expect(provider.hasError, isTrue);
+
+        provider.clear();
+        _type(provider, '1e-');
+        provider.calculate();
+        expect(provider.result, 'Error');
+        expect(provider.hasError, isTrue);
+      },
+    );
+
+    test(
       'prevents duplicate dots, replaces binary operators, handles 00 and .',
       () {
         _type(provider, '5..2+×');

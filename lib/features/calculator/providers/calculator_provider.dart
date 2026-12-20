@@ -15,6 +15,13 @@ class CalculatorProvider extends ChangeNotifier {
 
   static const List<String> _binaryOperators = ['+', '-', '×', '÷'];
   static final RegExp _digitOrDotPattern = RegExp(r'^[\d.]+$');
+  static final RegExp _scientificTokenPattern = RegExp(
+    r'(\d+(?:\.\d+)?)[eE]([+-]?\d+)',
+  );
+  static final RegExp _endsWithScientificToken = RegExp(
+    r'\d(?:\.\d+)?[eE][+-]?\d+$',
+  );
+  static final RegExp _trailingScientificIncomplete = RegExp(r'\d[eE][+-]?$');
 
   void append(String value) {
     if (_hasError) {
@@ -39,8 +46,10 @@ class CalculatorProvider extends ChangeNotifier {
       return;
     }
 
-    // Prevent duplicate consecutive dots in current number segment
+    // Prevent duplicate consecutive dots in current number segment or inside
+    // a scientific-notation exponent (e.g. `1e-7`).
     if (value == '.') {
+      if (_endsWithScientificToken.hasMatch(_expression)) return;
       final lastOperatorIdx = _expression.lastIndexOf(RegExp(r'[\+\-×÷%]'));
       final currentSegment = lastOperatorIdx == -1
           ? _expression
@@ -123,6 +132,15 @@ class CalculatorProvider extends ChangeNotifier {
           .replaceAll('÷', '/')
           .replaceAll(',', '.');
 
+      if (_trailingScientificIncomplete.hasMatch(evalExpr)) {
+        if (finalCalculation) {
+          _result = 'Error';
+          _hasError = true;
+          notifyListeners();
+        }
+        return;
+      }
+
       final endsWithBinaryOperator =
           evalExpr.endsWith('+') ||
           evalExpr.endsWith('-') ||
@@ -143,7 +161,8 @@ class CalculatorProvider extends ChangeNotifier {
         }
       }
 
-      final processedExpr = _preprocessPercentages(evalExpr);
+      final normalizedSci = _preprocessScientificNotation(evalExpr);
+      final processedExpr = _preprocessPercentages(normalizedSci);
       if (processedExpr == null) {
         if (finalCalculation) {
           _result = 'Error';
@@ -182,6 +201,16 @@ class CalculatorProvider extends ChangeNotifier {
     if (finalCalculation) {
       notifyListeners();
     }
+  }
+
+  /// Converts scientific-notation tokens like `1e-7` or `1e+12` into
+  /// `math_expressions`-compatible power expressions `(1*10^(-7))`.
+  String _preprocessScientificNotation(String rawExpr) {
+    return rawExpr.replaceAllMapped(_scientificTokenPattern, (match) {
+      final mantissa = match.group(1)!;
+      final exponent = match.group(2)!.replaceFirst('+', '');
+      return '($mantissa*10^($exponent))';
+    });
   }
 
   /// Converts postfix commercial percentages into standard arithmetic:

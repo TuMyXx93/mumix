@@ -14,3 +14,4 @@ Action:
    - Scope touched
    - Decisions made
    - Risks and follow-up actions
+   - Memory saves triggered

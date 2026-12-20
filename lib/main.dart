@@ -35,6 +35,7 @@ Future<void> main() async {
           SettingsProvider,
           DiscountCalculatorProvider
         >(
+          lazy: false,
           create: (context) => DiscountCalculatorProvider(
             initializedPrefs,
             defaultTax: context.read<SettingsProvider>().defaultTax,
@@ -56,6 +57,7 @@ Future<void> main() async {
           },
         ),
         ChangeNotifierProxyProvider<SettingsProvider, SalesPriceProvider>(
+          lazy: false,
           create: (context) => SalesPriceProvider(
             initializedPrefs,
             defaultTax: context.read<SettingsProvider>().defaultTax,

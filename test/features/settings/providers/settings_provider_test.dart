@@ -20,6 +20,18 @@ void main() {
       },
     );
 
+    test('loads valid persisted values cleanly', () async {
+      SharedPreferences.setMockInitialValues({
+        SettingsProvider.defaultTaxKey: 12.345,
+        SettingsProvider.currencySymbolKey: ' EUR ',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final provider = SettingsProvider(prefs);
+
+      expect(provider.defaultTax, 12.35);
+      expect(provider.currencySymbol, 'EUR');
+    });
+
     test('falls back to defaults when persisted values are invalid', () async {
       SharedPreferences.setMockInitialValues({
         SettingsProvider.defaultTaxKey: -10.0,

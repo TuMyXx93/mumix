@@ -8,17 +8,22 @@ This skill defines the standards for unit, widget, and integration testing withi
 3. **Isolated Tests:** Each test should be completely isolated and not rely on the state of previous tests. Use `setUp` and `tearDown` correctly.
 
 ## Unit Testing
-- **Location:** `test/features/<feature_name>/...`
-- **Scope:** Providers, business logic, calculations (e.g., `math-precision-skill.md` rules), models, and pure Dart logic.
-- **Naming:** Test files must end in `_test.dart`. Test descriptions must clearly state the expected behavior (e.g., `test('calculates final price correctly with tax', () {...})`).
+- **Location:** `test/core/` (utilities, formatters, theme, providers) and `test/features/<feature_name>/...`
+- **Scope:** Providers, business logic, calculations (`math-precision-skill.md` rules), models, and pure Dart logic.
+- **Naming:** Test files must end in `_test.dart`. Test descriptions must clearly state the expected behavior.
 
 ## Widget Testing
-- **Scope:** UI components, screen layouts, and interaction flows (like buttons triggers, debouncers, or navigations).
+- **Scope:** UI components, screen layouts, adaptive breakpoints, and interaction flows (buttons, debouncers, navigation).
 - **Rule of Thumb:** Every feature's primary Screen must have at least one widget test validating its initial render and core interaction.
-- **Pump Expectations:** Always `await tester.pumpAndSettle()` after an interaction (e.g., `tester.enterText`) to allow animations and debounce timers (like the 350ms calculation timer) to finish.
-- **Theme injection:** Wrap widgets under test in `MaterialApp` and `ChangeNotifierProvider` (or similar dependency containers) to mirror the production app tree.
+- **Debounce Timing:** After typing into debounced fields, explicitly advance the clock (`await tester.pump(const Duration(milliseconds: 350))` or `400ms`) before calling `await tester.pumpAndSettle()`. `pumpAndSettle()` alone does not reliably wait out one-shot `Timer` debouncers.
+- **Theme Injection:** Wrap widgets under test in `MaterialApp` and `MultiProvider` / `ChangeNotifierProvider` mirroring the production tree.
+
+## Integration Testing
+- **Location:** `integration_test/app_test.dart`
+- **Scope:** End-to-end smoke flows across Home, core calculators, and Settings.
 
 ## Commands
-- Run all tests: `flutter test`
-- Run specific tests: `flutter test test/features/discount_calculator/screens/discount_calculator_screen_test.dart`
+- Run all unit/widget tests: `flutter test`
+- Run math validation tests: `flutter test test/core/utils/ test/features/`
 - Check coverage (requires `lcov`): `flutter test --coverage`
+- Run E2E smoke test (connected device/emulator): `flutter test integration_test/app_test.dart`

@@ -72,6 +72,29 @@ void main() {
         )!.divideByPowerOfTen(350).toDouble(),
         closeTo(1.0, 1e-12),
       );
+      expect(
+        (ExactDecimal.tryParseCanonical('0.1')! +
+                ExactDecimal.tryParseCanonical('0.05')!)
+            .toCanonicalString(),
+        '0.15',
+      );
+      expect(
+        ExactDecimal.tryParseCanonical(
+          '1.23',
+        )!.roundHalfUp(2).toCanonicalString(stripTrailingZeros: false),
+        '1.23',
+      );
+      expect(
+        ExactDecimal.zero.divideAndRound(ExactDecimal.one, decimals: 0).isZero,
+        isTrue,
+      );
+      expect(
+        ExactDecimal.tryParseCanonical('0.001')!
+            .divideAndRound(ExactDecimal.tryParseCanonical('10')!, decimals: 2)
+            .isZero,
+        isTrue,
+      );
+      expect(ExactDecimal.tryParseCanonical('12.5')!.toString(), '12.5');
     });
 
     test('validates illegal arguments and rejects extreme exponents', () {

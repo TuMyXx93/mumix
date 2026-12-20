@@ -4,7 +4,7 @@ Role: Specialist in Flutter widget tree optimization, Material Design 3, animati
 
 Guidelines:
 1. Build mobile-first layouts and verify desktop parity.
-2. Preserve semantic HTML semantics and keyboard navigation for interactive elements.
+2. Preserve Flutter Semantics and keyboard navigation for interactive elements.
 3. Use meaningful transitions, not decorative overload.
 4. Reuse existing design patterns before introducing new UI primitives.
 5. Keep widgets "dumb" — logic lives in providers.

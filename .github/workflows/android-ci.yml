@@ -1,28 +1,30 @@
 name: Numix CI/CD (Android)
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/dev' }}
+
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 on:
   push:
-    branches: [ "main", "dev" ]
+    branches: ["main", "dev"]
   pull_request:
-    branches: [ "main", "dev" ]
+    branches: ["main", "dev"]
   workflow_dispatch:
 
 jobs:
   quality_and_tests:
     name: Code Quality & Testing
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v5
-
-      - name: Setup Java
-        uses: actions/setup-java@v5
-        with:
-          distribution: 'zulu'
-          java-version: '17'
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -34,24 +36,83 @@ jobs:
       - name: Install Dependencies
         run: flutter pub get
 
+      - name: Check Formatting
+        run: dart format --output=none --set-exit-if-changed lib test integration_test
+
+      - name: Check Clean Architecture Boundary
+        run: |
+          if grep -rnE "import[[:space:]]+['\"][^'\"]*features/" lib/core/; then
+            echo "ERROR: lib/core/ must not import from lib/features/."
+            exit 1
+          fi
+          echo "Clean Architecture boundary OK (0 cross-layer imports in lib/core/)."
+
       - name: Run Linter (Security & Code Quality)
         run: flutter analyze --fatal-infos --fatal-warnings
 
       - name: Engram Memory Health Check
         run: |
-          if command -v engram &> /dev/null; then
+          if command -v engram >/dev/null 2>&1; then
             engram doctor --project numix || echo "Engram not configured, skipping"
           else
             echo "Engram CLI not installed, skipping memory health check"
           fi
 
-      - name: Run Unit Tests (Math Engine Coverage)
+      - name: Run Unit & Widget Tests (With Coverage)
         run: flutter test --coverage
+
+      - name: Enforce Coverage Threshold (>= 95% on Core Math & Providers)
+        run: |
+          python3 - <<'PY'
+          import sys
+
+          THRESHOLD = 95.0
+          REQUIRED = [
+              "lib/core/utils/number_sanitizer.dart",
+              "lib/core/utils/commercial_number_input_formatter.dart",
+              "lib/core/utils/currency_formatter.dart",
+              "lib/core/utils/exact_decimal.dart",
+              "lib/features/discount_calculator/providers/discount_provider.dart",
+              "lib/features/sales_price_calculator/providers/sales_price_provider.dart",
+              "lib/features/calculator/providers/calculator_provider.dart",
+              "lib/features/settings/providers/settings_provider.dart",
+          ]
+
+          stats = {}
+          current = None
+          with open("coverage/lcov.info", "r", encoding="utf-8") as f:
+              for raw in f:
+                  line = raw.strip()
+                  if line.startswith("SF:"):
+                      current = line[3:].replace("\\", "/")
+                      stats.setdefault(current, [0, 0])
+                  elif line.startswith("LF:") and current is not None:
+                      stats[current][1] = int(line[3:])
+                  elif line.startswith("LH:") and current is not None:
+                      stats[current][0] = int(line[3:])
+
+          failed = False
+          for target in REQUIRED:
+              if target not in stats:
+                  print(f"FAIL: {target} missing from coverage/lcov.info")
+                  failed = True
+                  continue
+              lh, lf = stats[target]
+              pct = (lh / lf * 100.0) if lf > 0 else 100.0
+              status = "PASS" if pct >= THRESHOLD else "FAIL"
+              print(f"{status}: {target} -> {lh}/{lf} ({pct:.2f}%) [min {THRESHOLD:.1f}%]")
+              if pct < THRESHOLD:
+                  failed = True
+
+          if failed:
+              sys.exit(1)
+          PY
 
   android_build_validation:
     name: Android Dry-Run Build
     needs: quality_and_tests
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v5
@@ -61,6 +122,10 @@ jobs:
         with:
           distribution: 'zulu'
           java-version: '17'
+          cache: 'gradle'
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/gradle/wrapper/gradle-wrapper.properties
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -68,16 +133,6 @@ jobs:
           flutter-version: '3.47.9'
           channel: 'stable'
           cache: true
-
-      - name: Cache Gradle Packages
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
 
       - name: Install Dependencies
         run: flutter pub get

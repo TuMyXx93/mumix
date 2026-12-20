@@ -3,6 +3,6 @@
 Alias: `/verify-math`
 
 Action:
-1. Run `flutter analyze`
-2. Run `flutter test test/features/`
+1. Run `flutter analyze --fatal-infos --fatal-warnings`
+2. Run `flutter test test/core/utils/ test/features/`
 3. Report concise pass/fail output and blockers.

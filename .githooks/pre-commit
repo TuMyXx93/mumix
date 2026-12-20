@@ -1,13 +1,41 @@
 #!/bin/sh
-# Cross-platform pre-commit hook for Numix
-# Runs PowerShell script on Windows if available, otherwise invokes Flutter analyze directly
+# Cross-platform pre-commit hook for Numix (POSIX/Linux/macOS/WSL & Windows Git Bash)
 set -e
 
-if command -v pwsh >/dev/null 2>&1; then
-    pwsh -NoProfile -ExecutionPolicy Bypass -File "$(dirname "$0")/pre-commit.ps1"
-elif command -v powershell.exe >/dev/null 2>&1; then
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(dirname "$0")/pre-commit.ps1"
-else
-    echo "Running Flutter static analysis..."
-    flutter analyze --fatal-infos --fatal-warnings
+HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
+OS_NAME="$(uname -s 2>/dev/null || echo unknown)"
+
+case "$OS_NAME" in
+    MINGW*|MSYS*|CYGWIN*)
+        SCRIPT_PATH="$HOOK_DIR/pre-commit.ps1"
+        if command -v cygpath >/dev/null 2>&1; then
+            SCRIPT_PATH="$(cygpath -w "$SCRIPT_PATH")"
+        fi
+        if command -v pwsh >/dev/null 2>&1; then
+            exec pwsh -NoProfile -ExecutionPolicy Bypass -File "$SCRIPT_PATH"
+        elif command -v powershell.exe >/dev/null 2>&1; then
+            exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$SCRIPT_PATH"
+        fi
+        ;;
+esac
+
+echo "Running pre-commit checks for Numix..."
+
+BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
+if [ "$BRANCH" = "main" ]; then
+    echo "ERROR: Direct commits to 'main' are blocked. Use a feature/fix/chore branch or 'dev'."
+    exit 1
 fi
+
+echo "Checking Dart formatting..."
+dart format --output=none --set-exit-if-changed lib test integration_test
+
+echo "Running Flutter static analysis..."
+flutter analyze --no-pub --fatal-infos --fatal-warnings
+
+if command -v engram >/dev/null 2>&1; then
+    echo "Checking Engram memory health..."
+    engram doctor --project numix || echo "Warning: Engram doctor returned non-zero."
+fi
+
+echo "Pre-commit checks passed."
