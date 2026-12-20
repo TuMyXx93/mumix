@@ -2,11 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:numix/core/providers/theme_provider.dart';
 import 'package:numix/features/calculator/providers/calculator_provider.dart';
+import 'package:numix/features/calculator/screens/calculator_screen.dart';
 import 'package:numix/features/discount_calculator/providers/discount_provider.dart';
 import 'package:numix/features/discount_calculator/screens/discount_calculator_screen.dart';
 import 'package:numix/features/home/screens/home_page.dart';
+import 'package:numix/features/product_inventory/screens/product_inventory_screen.dart';
+import 'package:numix/features/sales_history/screens/sales_history_screen.dart';
 import 'package:numix/features/sales_price_calculator/providers/sales_price_provider.dart';
+import 'package:numix/features/sales_price_calculator/screens/sales_price_calculator_screen.dart';
 import 'package:numix/features/settings/providers/settings_provider.dart';
+import 'package:numix/features/settings/screens/settings_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -104,6 +109,48 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(DiscountCalculatorScreen), findsOneWidget);
+  });
+
+  testWidgets('home navigates to all active destinations', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+
+    await pumpHome(tester, prefs);
+
+    await tester.tap(find.text('Calculadora Estándar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CalculatorScreen), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Calculadora de Precios'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SalesPriceCalculatorScreen), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Configuración'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+  });
+
+  testWidgets('home navigates to beta modules when enableBetaModules is true', (
+    tester,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+
+    await pumpHome(tester, prefs, enableBetaModules: true);
+
+    await tester.scrollUntilVisible(find.text('Inventario de Productos'), 200);
+    await tester.tap(find.text('Inventario de Productos'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProductInventoryScreen), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(find.text('Historial de Ventas'), 200);
+    await tester.tap(find.text('Historial de Ventas'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SalesHistoryScreen), findsOneWidget);
   });
 
   testWidgets('home keeps compact dashboard card height baseline', (

@@ -1,53 +1,46 @@
 # Numix - Professional Math Suite
 
 ## Descripción
-Numix es una suite matemática profesional y aplicación móvil desarrollada en Flutter. Proporciona un conjunto de herramientas esenciales para la gestión comercial, incluyendo calculadoras de precios, gestión de descuentos y sistema de inventario, operando bajo reglas estrictas de precisión matemática y una arquitectura escalable.
+Numix es una suite matemática profesional y aplicación móvil desarrollada en Flutter para cálculos comerciales (calculadora estándar, descuentos sucesivos y precios de venta con markup/margen), operando bajo aritmética decimal exacta y una arquitectura escalable.
 
 ## Estado del Proyecto
 - **Versión**: 1.0.0+1
-- **Application ID**: `com.numix.app`
-- **Arquitectura**: Domain-Driven Feature-First (DDD)
-- **Gestión de Estado**: `provider`
-- **Motor Matemático**: `math_expressions` + `NumberSanitizer` + `CurrencyFormatter`
+- **Application ID / Bundle ID**: `com.numix.app`
+- **Stack**: Flutter `3.47.9` / Dart `^3.9.0` / `provider` / `shared_preferences` / `intl` / `flutter_localizations` (`es_CO`, `es`) / `math_expressions`
+- **Motor Matemático**: `ExactDecimal` (`BigInt`) + `NumberSanitizer` + `CommercialNumberInputFormatter` + `CurrencyFormatter` (`es_CO`) + `math_expressions`
+- **Arquitectura**: Domain-Driven Feature-First (`lib/features/` + `lib/core/`)
 
-## 🏗️ Arquitectura y Estructura (Feature-First)
+## Arquitectura y Estructura (Feature-First)
 
-Este proyecto se adhiere estrictamente a un diseño Domain-Driven adaptado para Flutter. El directorio `lib/` está estructurado así:
-
-*   **`core/`**: Contiene utilidades de toda la aplicación, temas, constantes y formateadores (especialmente `CurrencyFormatter` con caché de alto rendimiento y `NumberSanitizer` para precisión decimal y tolerancia a separador regional coma/punto).
-*   **`features/`**: Contiene los dominios de la aplicación:
-    *   `calculator/`: Calculadora estándar con sanitización de tokens, manejo defensivo de errores y retroalimentación háptica.
-    *   `discount_calculator/`: Cálculo de descuentos porcentuales, sucesivos y fijos con sincronización de moneda e impuestos.
-    *   `sales_price_calculator/`: Cálculo de precios de venta mediante markup o margen sobre venta.
-    *   `settings/`: Preferencias globales (símbolo de moneda, IVA por defecto, modo oscuro).
-    *   `home/`: Panel principal y navegación adaptativa.
-    *   `welcome/`: Pantalla de bienvenida con animación y transición de inicio.
-    *   `product_inventory/`: Módulo placeholder en evolución para inventario.
-    *   `sales_history/`: Módulo placeholder en evolución para historial comercial.
+* **`lib/core/`**: Utilidades compartidas sin dependencias hacia `lib/features/`:
+  * `config/feature_flags.dart`: Bandera `FeatureFlags.enableBetaModules` (por defecto `false`).
+  * `providers/theme_provider.dart`: Gestión persistente de `ThemeMode` (`system`, `light`, `dark`) con migración de clave legada y rollback ante fallos de escritura.
+  * `themes/app_theme.dart`: Tema Material 3 (`lightTheme` / `darkTheme`) con tokens de marca (`#0E7490`, `#083344`, `#22D3EE`).
+  * `utils/`: `ExactDecimal`, `NumberSanitizer`, `CommercialNumberInputFormatter`, `CurrencyFormatter` (caché acotada `es_CO`), `Debouncer`.
+  * `widgets/`: `CalculatorResultCard`, `CalculatorResultRow`, `CalculatorErrorCard`, `CurrencyInputField`, `FeaturePlaceholderScaffold`.
+* **`lib/features/`**: Dominios aislados:
+  * **Activos:** `calculator/`, `discount_calculator/`, `sales_price_calculator/`, `settings/`, `home/` (y `welcome/` conservado por compatibilidad sin espera artificial de arranque).
+  * **Próximos módulos (roadmap, detrás de `FeatureFlags.enableBetaModules`):** `product_inventory/`, `sales_history/`.
+* **`integration_test/`**: Smoke test end-to-end (`integration_test/app_test.dart`).
 
 ### UI Design System
+* Material 3 con contraste estricto (`onPrimaryContainer` / `onErrorContainer`), cifras tabulares (`FontFeature.tabularFigures()`) y layouts adaptativos (móvil vertical, móvil horizontal compacto con `SafeArea` y tablet de 2 paneles/columnas).
 
-La consistencia visual se gobierna desde tema global y reglas de diseño reutilizable:
+## Lógica y Reglas de Estado
+* **Widgets "tontos"**: La lógica financiera y validaciones viven en los providers.
+* **Precisión comercial**: Redondeo exacto *half-up*, cuadre contable `savedAmount + subtotal == originalPrice`, tope comercial explícito y soporte para pegado COP/US (`$ 1.250.000,50`, `1,250,000.50`).
+* **Rendimiento**: `Selector`/`Consumer` acotados, `CurrencyFormatter` con caché FIFO (`32`) y `Debouncer` de 350 ms.
 
-*   Tema centralizado en `lib/core/themes/` (Material 3 light/dark).
-*   Tokens visuales vía `Theme.of(context).colorScheme` y `textTheme`.
-*   Sin colores hardcodeados para componentes de uso general.
+## Ecosistema de IA
+Consulta `AGENTS.md` para directrices operativas, agentes (`ui-ux-agent`, `qa-integration-agent`, `devops-agent`, `tech-writer-agent`, `play-store-architect-agent`) y skills activas (`clean-architecture-skill`, `provider-state-skill`, `design-system-skill`, `testing-qa-skill`, `math-precision-skill`, `git-ops-skill`, `devsecops-workflow-skill`).
 
-## 🧠 Lógica y Reglas de Estado
-
-*   **Widgets "Tontos"**: La interfaz gráfica solo muestra datos y dispara eventos. Toda la lógica matemática, parseo de strings y reglas de negocio residen dentro de los Providers o Servicios.
-*   **Seguridad Matemática y L10N**: Los cálculos están respaldados por `NumberSanitizer` (tolerancia a `,` y `.`) y `math_expressions`. Se aplica redondeo comercial defensivo para prevenir derivas de punto flotante binario IEEE-754.
-*   **Rendimiento**: Se exige el uso de `CurrencyFormatter` para evitar instanciaciones repetitivas de `NumberFormat`, y debouncers de 350ms en campos de texto para mantener 60/120 fps fluidos en dispositivos de bajos recursos.
-
-## 🤖 Ecosistema de IA
-
-Este repositorio se mantiene en colaboración con un ecosistema de Agentes de IA. Consulta `AGENTS.md` para ver las directrices operativas estrictas, los subagentes (`ui-ux-agent`, `qa-integration-agent`, `devops-agent`, `tech-writer-agent`, `play-store-architect-agent`) y las skills activas (`clean-architecture-skill`, `provider-state-skill`, `design-system-skill`, `math-precision-skill`, `devsecops-workflow-skill`, `git-ops-skill`) que imponen calidad de código, coherencia visual, integridad arquitectónica y flujo de versionado.
-
-## Instalación y Desarrollo
-1. Asegúrate de tener Flutter instalado (`sdk: flutter` con Flutter 3.27+ / Dart 3.7+).
-2. Clona el repositorio y ejecuta `flutter pub get` para instalar dependencias.
-3. Ejecuta `flutter run` para iniciar la aplicación.
-4. Ejecuta `flutter test` para ejecutar el ciclo de pruebas unitarias y de widgets.
-
----
-Desarrollado con ❤️ utilizando Flutter bajo el ecosistema de Agentes Numix.
+## Instalación y Verificación
+1. Instala Flutter `3.47.9` (Dart `^3.9.0`).
+2. Ejecuta `flutter pub get`.
+3. Ejecuta `flutter run` para iniciar la app.
+4. Validación completa:
+   * `dart format --output=none --set-exit-if-changed lib test integration_test`
+   * `flutter analyze --fatal-infos --fatal-warnings`
+   * `flutter test --coverage`
+   * `flutter build apk --debug`
+5. Smoke test E2E (requiere dispositivo/emulador conectado): `flutter test integration_test/app_test.dart`.

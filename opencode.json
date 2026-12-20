@@ -22,7 +22,7 @@
     "engram": {
       "type": "local",
       "command": [
-        "C:\\Users\\HACKTU\\go\\bin\\engram.exe",
+        "engram",
         "mcp",
         "--tools=agent"
       ],

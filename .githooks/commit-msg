@@ -1,0 +1,43 @@
+#!/bin/sh
+# Cross-platform commit-msg hook for Numix (Conventional Commits validation)
+set -e
+
+COMMIT_MSG_FILE="$1"
+HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
+OS_NAME="$(uname -s 2>/dev/null || echo unknown)"
+
+case "$OS_NAME" in
+    MINGW*|MSYS*|CYGWIN*)
+        SCRIPT_PATH="$HOOK_DIR/commit-msg.ps1"
+        MSG_PATH="$COMMIT_MSG_FILE"
+        if command -v cygpath >/dev/null 2>&1; then
+            SCRIPT_PATH="$(cygpath -w "$SCRIPT_PATH")"
+            MSG_PATH="$(cygpath -w "$MSG_PATH")"
+        fi
+        if command -v pwsh >/dev/null 2>&1; then
+            exec pwsh -NoProfile -ExecutionPolicy Bypass -File "$SCRIPT_PATH" -CommitMsgFile "$MSG_PATH"
+        elif command -v powershell.exe >/dev/null 2>&1; then
+            exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$SCRIPT_PATH" -CommitMsgFile "$MSG_PATH"
+        fi
+        ;;
+esac
+
+HEADER="$(grep -vE '^[[:space:]]*(#|$)' "$COMMIT_MSG_FILE" | head -n 1 | tr -d '\r')"
+
+if [ -z "$HEADER" ]; then
+    echo "ERROR: Commit message header cannot be empty."
+    exit 1
+fi
+
+if printf '%s\n' "$HEADER" | grep -qE '^(Merge|Revert)\b'; then
+    exit 0
+fi
+
+PATTERN='^(feat|fix|chore|docs|refactor|test|ci|build|perf|style|revert)(\([a-z0-9][a-z0-9._/-]*\))?!?: .+'
+if ! printf '%s\n' "$HEADER" | grep -qE "$PATTERN"; then
+    echo "ERROR: Commit message does not follow Conventional Commits."
+    echo "Received: $HEADER"
+    echo "Expected: <type>(optional-scope): <description>"
+    echo "Allowed types: feat, fix, chore, docs, refactor, test, ci, build, perf, style, revert"
+    exit 1
+fi

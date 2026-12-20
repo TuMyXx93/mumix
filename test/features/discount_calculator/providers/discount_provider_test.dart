@@ -237,6 +237,7 @@ void main() {
         final reloaded = DiscountCalculatorProvider(prefs, defaultTax: 19.0);
         expect(reloaded.originalPriceInput, '1.250.000,50');
         expect(reloaded.primaryDiscountInput, '10');
+        expect(reloaded.additionalDiscountInput, '');
         expect(reloaded.taxInput, '');
         expect(reloaded.originalPrice, 1250000.5);
         expect(reloaded.savedAmount, 125000.05);

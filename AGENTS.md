@@ -7,9 +7,9 @@ Research-backed: The "evaluando-agents" study (ETH Zurich, 2026) shows context f
 ## Project Overview
 
 Flutter app for commercial math calculations (pricing, discounts, margins).
-Stack: Flutter 3.27+ / Dart 3.7+ / provider / shared_preferences.
-Architecture: Feature-First (`lib/features/`) + shared core (`lib/core/`).
-Deployment: Play Store (Android), future iOS.
+Stack: Flutter 3.47.9 / Dart ^3.9.0 / provider / shared_preferences / intl / flutter_localizations / math_expressions.
+Architecture: Feature-First (`lib/features/`) + shared core (`lib/core/`, `ExactDecimal`, `FeatureFlags`) + `integration_test/`.
+Deployment: Play Store (Android, `com.numix.app`, API 36+), future iOS (`com.numix.app`, iOS 13.0+).
 
 ## Branch Policy
 
@@ -22,8 +22,8 @@ Deployment: Play Store (Android), future iOS.
 
 See `.opencode/commands/` for specs:
 
-- `/version-gate` — branch check + flutter analyze + flutter test + flutter build apk --debug
-- `/verify-math` — flutter analyze + flutter test test/features/
+- `/version-gate` — branch check + dart format + flutter analyze --fatal-infos --fatal-warnings + flutter test + flutter build apk --debug
+- `/verify-math` — flutter analyze --fatal-infos --fatal-warnings + flutter test test/core/utils/ test/features/
 - `/audit-orchestrator` — consistency audit for AGENTS, agents, skills, commands
 
 ## Architecture Rules
@@ -99,14 +99,15 @@ See `.opencode/skills/` for detailed rules.
 
 **context7**: Dependency/framework documentation resolver. Use to fetch up-to-date library docs.
 
-**engram**: Persistent memory system for AI coding agents. 16 tools available:
+**engram**: Persistent memory system for AI coding agents. 23 tools available (Engram v3.7.2):
 
-| Category          | Tools                                                                                              |
-| ----------------- | -------------------------------------------------------------------------------------------------- |
-| Save & Update     | `mem_save`, `mem_update`, `mem_delete`, `mem_suggest_topic_key`                                    |
-| Search & Retrieve | `mem_search`, `mem_context`, `mem_timeline`, `mem_get_observation`                                 |
-| Session Lifecycle | `mem_session_start`, `mem_session_end`, `mem_session_summary`                                      |
-| Utilities         | `mem_save_prompt`, `mem_stats`, `mem_capture_passive`, `mem_merge_projects`, `mem_current_project` |
+| Category           | Tools                                                                                                            |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Save & Update      | `mem_save`, `mem_update`, `mem_delete`, `mem_suggest_topic_key`                                                  |
+| Search & Retrieve  | `mem_search`, `mem_context`, `mem_timeline`, `mem_get_observation`                                               |
+| Session Lifecycle  | `mem_session_start`, `mem_session_end`, `mem_session_summary`                                                    |
+| Conflict Surfacing | `mem_judge`, `mem_compare`                                                                                       |
+| Utilities          | `mem_save_prompt`, `mem_stats`, `mem_capture_passive`, `mem_merge_projects`, `mem_current_project`, `mem_doctor` |
 
 ### Engram Cloud (opt-in — documentation only, pending server)
 

@@ -47,8 +47,14 @@ app.*.map.json
 # Security & Secrets (Never commit these!)
 *.jks
 *.keystore
+*.p8
+*.p12
+*.pem
+*.mobileprovision
 key.properties
 .env
+.env.*
+!.env.example
 google-services.json
 GoogleService-Info.plist
 
@@ -57,6 +63,7 @@ ImagesErrors/
 
 # OpenCode & Tooling
 .opencode/node_modules/
+.opencode/package-lock.json
 .ruff_cache/
 .kilo/
 
@@ -69,6 +76,8 @@ android/.kotlin/
 
 # Engram local database (shared chunks can be committed separately)
 .engram/engram.db
+.engram/engram.db-wal
+.engram/engram.db-shm
 
 # Engram local project config (machine-specific)
 .engramrc.json
