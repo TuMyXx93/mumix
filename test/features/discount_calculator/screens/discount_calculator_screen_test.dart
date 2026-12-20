@@ -12,7 +12,7 @@ void main() {
   });
 
   testWidgets(
-    'renders inputs, pastes COP values, and reacts to currency changes',
+    'renders TextField inputs without dead TextFormField, pastes COP values, and reacts to currency changes',
     (tester) async {
       final prefs = await SharedPreferences.getInstance();
       final settingsProvider = SettingsProvider(prefs);
@@ -29,14 +29,17 @@ void main() {
         ),
       );
 
+      expect(find.byType(TextFormField), findsNothing);
+      expect(find.byType(TextField), findsNWidgets(4));
+
       final originalPriceField = find.widgetWithText(
-        TextFormField,
+        TextField,
         'Precio Original',
       );
       await tester.enterText(originalPriceField, r'$ 50.000');
 
       final discountField = find.widgetWithText(
-        TextFormField,
+        TextField,
         'Descuento Principal (%)',
       );
       await tester.enterText(discountField, '20');
@@ -44,17 +47,30 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining(r'$ 40.000,00'), findsWidgets);
+      expect(find.text('Precio Final a Pagar'), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.text(r'$ 40.000,00'),
+          matching: find.byType(FittedBox),
+        ),
+        findsOneWidget,
+      );
 
       await settingsProvider.setCurrencySymbol('COP');
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('COP 40.000,00'), findsWidgets);
+      expect(
+        find.ancestor(
+          of: find.text('COP 40.000,00'),
+          matching: find.byType(FittedBox),
+        ),
+        findsOneWidget,
+      );
     },
   );
 
   testWidgets(
-    'restores defaultTax without overwriting draft and resets on refresh',
+    'restores defaultTax and clears cleanly without debounce rewrite after refresh',
     (tester) async {
       final prefs = await SharedPreferences.getInstance();
       final discountProvider = DiscountCalculatorProvider(
@@ -74,21 +90,59 @@ void main() {
       await tester.pumpAndSettle();
 
       final taxField = find.widgetWithText(
-        TextFormField,
+        TextField,
         'Impuestos / IVA (%) (Opcional)',
       );
-      expect(tester.widget<TextFormField>(taxField).controller!.text, '19');
-
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Precio Original'),
-        '100',
+      final originalField = find.widgetWithText(TextField, 'Precio Original');
+      final discountField = find.widgetWithText(
+        TextField,
+        'Descuento Principal (%)',
       );
+      expect(tester.widget<TextField>(taxField).controller!.text, '19');
+
+      await tester.enterText(originalField, '100');
+      await tester.enterText(discountField, '10');
+      await tester.tap(find.byTooltip('Limpiar todo'));
       await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.byIcon(Icons.refresh));
       await tester.pumpAndSettle();
 
-      expect(tester.widget<TextFormField>(taxField).controller!.text, '19');
+      expect(tester.widget<TextField>(originalField).controller!.text, isEmpty);
+      expect(tester.widget<TextField>(discountField).controller!.text, isEmpty);
+      expect(tester.widget<TextField>(taxField).controller!.text, '19');
+      expect(discountProvider.originalPriceInput, isEmpty);
       expect(discountProvider.finalPrice, isNull);
     },
   );
+
+  testWidgets('renders 2-panel adaptive layout at 840x400 without overflow', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(840, 400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final prefs = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(
+            create: (_) => DiscountCalculatorProvider(prefs),
+          ),
+          ChangeNotifierProvider(create: (_) => SettingsProvider(prefs)),
+        ],
+        child: const MaterialApp(home: DiscountCalculatorScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Resumen Financiero'), findsOneWidget);
+    final inputsRect = tester.getRect(
+      find.widgetWithText(TextField, 'Precio Original'),
+    );
+    final summaryRect = tester.getRect(find.text('Resumen Financiero'));
+    expect(summaryRect.left, greaterThan(inputsRect.right));
+  });
 }

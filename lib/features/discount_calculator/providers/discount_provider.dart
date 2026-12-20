@@ -50,6 +50,7 @@ class DiscountCalculatorProvider extends ChangeNotifier {
   String get primaryDiscountInput => _primaryDiscountInput;
   String get additionalDiscountInput => _additionalDiscountInput;
   String get taxInput => _taxInput;
+  double get defaultTax => _defaultTax;
   double? get originalPrice => _originalPrice;
 
   static double _sanitizeDefaultTax(double value) {

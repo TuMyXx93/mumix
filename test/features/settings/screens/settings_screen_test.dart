@@ -11,10 +11,12 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  Widget buildSubject(SharedPreferences prefs) {
+  Widget buildSubject(SharedPreferences prefs, {ThemeProvider? themeProvider}) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => ThemeProvider(prefs)),
+        themeProvider == null
+            ? ChangeNotifierProvider(create: (_) => ThemeProvider(prefs))
+            : ChangeNotifierProvider.value(value: themeProvider),
         ChangeNotifierProvider(create: (_) => SettingsProvider(prefs)),
       ],
       child: const MaterialApp(home: SettingsScreen()),
@@ -90,14 +92,92 @@ void main() {
     expect(find.text('Configuración guardada'), findsNothing);
   });
 
-  testWidgets('toggles dark mode cleanly via Selector', (tester) async {
-    final prefs = await SharedPreferences.getInstance();
-    await tester.pumpWidget(buildSubject(prefs));
+  testWidgets('switches ThemeMode via SegmentedButton on narrow phone width', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-    final switchTile = find.byType(SwitchListTile);
-    await tester.tap(switchTile);
+    final prefs = await SharedPreferences.getInstance();
+    final themeProvider = ThemeProvider(prefs);
+    await tester.pumpWidget(buildSubject(prefs, themeProvider: themeProvider));
     await tester.pumpAndSettle();
 
-    expect(tester.widget<SwitchListTile>(switchTile).value, isTrue);
+    expect(tester.takeException(), isNull);
+    expect(themeProvider.themeMode, ThemeMode.system);
+
+    final sistemaText = tester.widget<Text>(find.text('Sistema'));
+    expect(sistemaText.maxLines, 1);
+    expect(sistemaText.softWrap, isFalse);
+    expect(
+      find.ancestor(of: find.text('Sistema'), matching: find.byType(FittedBox)),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.brightness_auto_rounded), findsNothing);
+
+    await tester.tap(find.text('Oscuro'));
+    await tester.pumpAndSettle();
+    expect(themeProvider.themeMode, ThemeMode.dark);
+    expect(prefs.getString(ThemeProvider.themeModeKey), 'dark');
+
+    await tester.tap(find.text('Claro'));
+    await tester.pumpAndSettle();
+    expect(themeProvider.themeMode, ThemeMode.light);
+    expect(prefs.getString(ThemeProvider.themeModeKey), 'light');
+
+    await tester.tap(find.text('Sistema'));
+    await tester.pumpAndSettle();
+    expect(themeProvider.themeMode, ThemeMode.system);
+    expect(prefs.getString(ThemeProvider.themeModeKey), 'system');
   });
+
+  testWidgets(
+    'keeps Sistema label on a single line at 360x800 with 2.0x text scale',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final prefs = await SharedPreferences.getInstance();
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => ThemeProvider(prefs)),
+            ChangeNotifierProvider(create: (_) => SettingsProvider(prefs)),
+          ],
+          child: MaterialApp(
+            builder: (context, child) {
+              final mediaQuery = MediaQuery.of(context);
+              return MediaQuery(
+                data: mediaQuery.copyWith(
+                  textScaler: const TextScaler.linear(2.0),
+                ),
+                child: child!,
+              );
+            },
+            home: const SettingsScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byIcon(Icons.brightness_auto_rounded), findsNothing);
+      final sistemaFinder = find.text('Sistema');
+      final sistemaText = tester.widget<Text>(sistemaFinder);
+      expect(sistemaText.maxLines, 1);
+      expect(sistemaText.softWrap, isFalse);
+      expect(
+        find.ancestor(of: sistemaFinder, matching: find.byType(FittedBox)),
+        findsOneWidget,
+      );
+      final sistemaRect = tester.getRect(sistemaFinder);
+      final claroRect = tester.getRect(find.text('Claro'));
+      expect(sistemaRect.center.dy, closeTo(claroRect.center.dy, 1.0));
+      expect(sistemaRect.height, lessThanOrEqualTo(claroRect.height + 1.0));
+    },
+  );
 }

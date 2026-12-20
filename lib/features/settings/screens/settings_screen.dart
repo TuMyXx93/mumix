@@ -101,114 +101,222 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Configuración')),
-      body: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          20,
-          20,
-          20 + MediaQuery.paddingOf(context).bottom,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Preferencias Globales',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Preferencias Globales',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Column(
+                        children: [
+                          TextField(
+                            controller: _taxController,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            inputFormatters: [_taxFormatter],
+                            onChanged: (_) {
+                              if (_taxError != null) {
+                                setState(() => _taxError = null);
+                              }
+                            },
+                            decoration: InputDecoration(
+                              labelText: 'Impuesto por defecto (%)',
+                              hintText: 'Ej. 19.0',
+                              prefixIcon: const Icon(Icons.percent_rounded),
+                              errorText: _taxError,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          TextField(
+                            controller: _currencyController,
+                            maxLength: SettingsProvider.maxCurrencySymbolLength,
+                            inputFormatters: [
+                              LengthLimitingTextInputFormatter(
+                                SettingsProvider.maxCurrencySymbolLength,
+                              ),
+                            ],
+                            onChanged: (_) {
+                              if (_currencyError != null) {
+                                setState(() => _currencyError = null);
+                              }
+                            },
+                            decoration: InputDecoration(
+                              labelText: 'Símbolo de Moneda',
+                              hintText: 'Ej. \$ o €',
+                              prefixIcon: const Icon(
+                                Icons.attach_money_rounded,
+                              ),
+                              errorText: _currencyError,
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: _saveSettings,
+                              icon: const Icon(Icons.save_rounded),
+                              label: const Text('Guardar Preferencias'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  Text(
+                    'Apariencia',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.palette_outlined,
+                                color: colorScheme.primary,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Tema',
+                                      style: theme.textTheme.titleMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                    Text(
+                                      'Selecciona el aspecto de la aplicación',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: colorScheme.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          Selector<ThemeProvider, ThemeMode>(
+                            selector: (_, provider) => provider.themeMode,
+                            builder: (context, themeMode, _) {
+                              return LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final showIcons =
+                                      constraints.maxWidth >= 320 &&
+                                      MediaQuery.textScalerOf(
+                                            context,
+                                          ).scale(14) <=
+                                          18;
+
+                                  return SegmentedButton<ThemeMode>(
+                                    showSelectedIcon: false,
+                                    style: const ButtonStyle(
+                                      visualDensity: VisualDensity.compact,
+                                      padding: WidgetStatePropertyAll(
+                                        EdgeInsets.symmetric(horizontal: 8),
+                                      ),
+                                    ),
+                                    segments: [
+                                      ButtonSegment<ThemeMode>(
+                                        value: ThemeMode.system,
+                                        label: const FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            'Sistema',
+                                            maxLines: 1,
+                                            softWrap: false,
+                                          ),
+                                        ),
+                                        icon: showIcons
+                                            ? const Icon(
+                                                Icons.brightness_auto_rounded,
+                                                size: 18,
+                                              )
+                                            : null,
+                                      ),
+                                      ButtonSegment<ThemeMode>(
+                                        value: ThemeMode.light,
+                                        label: const FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            'Claro',
+                                            maxLines: 1,
+                                            softWrap: false,
+                                          ),
+                                        ),
+                                        icon: showIcons
+                                            ? const Icon(
+                                                Icons.light_mode_rounded,
+                                                size: 18,
+                                              )
+                                            : null,
+                                      ),
+                                      ButtonSegment<ThemeMode>(
+                                        value: ThemeMode.dark,
+                                        label: const FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            'Oscuro',
+                                            maxLines: 1,
+                                            softWrap: false,
+                                          ),
+                                        ),
+                                        icon: showIcons
+                                            ? const Icon(
+                                                Icons.dark_mode_rounded,
+                                                size: 18,
+                                              )
+                                            : null,
+                                      ),
+                                    ],
+                                    selected: {themeMode},
+                                    onSelectionChanged: (selection) {
+                                      if (selection.isEmpty) return;
+                                      context
+                                          .read<ThemeProvider>()
+                                          .setThemeMode(selection.first);
+                                    },
+                                  );
+                                },
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 16),
-            Card(
-              clipBehavior: Clip.antiAlias,
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  children: [
-                    TextField(
-                      controller: _taxController,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      inputFormatters: [_taxFormatter],
-                      onChanged: (_) {
-                        if (_taxError != null) {
-                          setState(() => _taxError = null);
-                        }
-                      },
-                      decoration: InputDecoration(
-                        labelText: 'Impuesto por defecto (%)',
-                        hintText: 'Ej. 19.0',
-                        prefixIcon: const Icon(Icons.percent_rounded),
-                        errorText: _taxError,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: _currencyController,
-                      maxLength: SettingsProvider.maxCurrencySymbolLength,
-                      inputFormatters: [
-                        LengthLimitingTextInputFormatter(
-                          SettingsProvider.maxCurrencySymbolLength,
-                        ),
-                      ],
-                      onChanged: (_) {
-                        if (_currencyError != null) {
-                          setState(() => _currencyError = null);
-                        }
-                      },
-                      decoration: InputDecoration(
-                        labelText: 'Símbolo de Moneda',
-                        hintText: 'Ej. \$ o €',
-                        prefixIcon: const Icon(Icons.attach_money_rounded),
-                        errorText: _currencyError,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: _saveSettings,
-                        icon: const Icon(Icons.save_rounded),
-                        label: const Text('Guardar Preferencias'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 32),
-            Text(
-              'Apariencia',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Card(
-              clipBehavior: Clip.antiAlias,
-              child: Selector<ThemeProvider, bool>(
-                selector: (_, provider) => provider.isDarkMode,
-                builder: (context, isDarkMode, _) {
-                  return SwitchListTile(
-                    title: const Text('Modo Oscuro'),
-                    subtitle: const Text(
-                      'Cambiar el tema visual de la aplicación',
-                    ),
-                    value: isDarkMode,
-                    secondary: Icon(
-                      isDarkMode
-                          ? Icons.dark_mode_rounded
-                          : Icons.light_mode_rounded,
-                      color: colorScheme.primary,
-                    ),
-                    onChanged: (_) {
-                      context.read<ThemeProvider>().toggleTheme();
-                    },
-                  );
-                },
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
