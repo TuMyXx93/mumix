@@ -44,6 +44,7 @@ class SalesPriceProvider extends ChangeNotifier {
   String get costInput => _costInput;
   String get profitPercentInput => _profitPercentInput;
   String get taxInput => _taxInput;
+  double get defaultTax => _defaultTax;
 
   static double _sanitizeDefaultTax(double value) {
     if (!value.isFinite || value < 0 || value > 100) return 0.0;

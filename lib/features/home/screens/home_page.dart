@@ -7,178 +7,170 @@ import '../../sales_history/screens/sales_history_screen.dart';
 import '../../sales_price_calculator/screens/sales_price_calculator_screen.dart';
 import '../../settings/screens/settings_screen.dart';
 
-class MyHomePage extends StatefulWidget {
+class _DashboardItem {
+  const _DashboardItem({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.builder,
+    this.isBeta = false,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final WidgetBuilder builder;
+  final bool isBeta;
+}
+
+class MyHomePage extends StatelessWidget {
   const MyHomePage({
     super.key,
-    required this.title,
+    this.title = 'Numix',
     this.enableBetaModules = FeatureFlags.enableBetaModules,
   });
+
   final String title;
   final bool enableBetaModules;
 
-  @override
-  State<MyHomePage> createState() => _MyHomePageState();
-}
+  static Widget _calculatorBuilder(BuildContext _) => const CalculatorScreen();
+  static Widget _discountBuilder(BuildContext _) =>
+      const DiscountCalculatorScreen();
+  static Widget _salesPriceBuilder(BuildContext _) =>
+      const SalesPriceCalculatorScreen();
+  static Widget _inventoryBuilder(BuildContext _) =>
+      const ProductInventoryScreen();
+  static Widget _historyBuilder(BuildContext _) => const SalesHistoryScreen();
 
-class _MyHomePageState extends State<MyHomePage> {
+  static const List<_DashboardItem> _allItems = [
+    _DashboardItem(
+      title: 'Calculadora Estándar',
+      subtitle: 'Cálculos matemáticos básicos y expresiones',
+      icon: Icons.calculate_rounded,
+      builder: _calculatorBuilder,
+    ),
+    _DashboardItem(
+      title: 'Calculadora de Descuentos',
+      subtitle: 'Descuentos porcentuales, fijos e impuestos',
+      icon: Icons.discount_rounded,
+      builder: _discountBuilder,
+    ),
+    _DashboardItem(
+      title: 'Calculadora de Precios',
+      subtitle: 'Markup, margen bruto e impuestos',
+      icon: Icons.price_change_rounded,
+      builder: _salesPriceBuilder,
+    ),
+    _DashboardItem(
+      title: 'Inventario de Productos',
+      subtitle: 'Consulta y seguimiento de inventario',
+      icon: Icons.inventory_2_rounded,
+      builder: _inventoryBuilder,
+      isBeta: true,
+    ),
+    _DashboardItem(
+      title: 'Historial de Ventas',
+      subtitle: 'Registros y trazabilidad comercial',
+      icon: Icons.history_rounded,
+      builder: _historyBuilder,
+      isBeta: true,
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-
-    final menuItems = [
-      (
-        title: 'Calculadora Estándar',
-        subtitle: 'Cálculos matemáticos básicos y expresiones',
-        icon: Icons.calculate_rounded,
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const CalculatorScreen(),
-            ),
-          );
-        },
-      ),
-      (
-        title: 'Calculadora de Descuentos',
-        subtitle: 'Descuentos porcentuales, fijos e impuestos',
-        icon: Icons.discount_rounded,
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const DiscountCalculatorScreen(),
-            ),
-          );
-        },
-      ),
-      (
-        title: 'Calculadora de Precios',
-        subtitle: 'Markup, margen bruto e impuestos',
-        icon: Icons.price_change_rounded,
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const SalesPriceCalculatorScreen(),
-            ),
-          );
-        },
-      ),
-      if (widget.enableBetaModules) ...[
-        (
-          title: 'Inventario de Productos',
-          subtitle: 'Consulta y seguimiento de inventario',
-          icon: Icons.inventory_2_rounded,
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const ProductInventoryScreen(),
-              ),
-            );
-          },
-        ),
-        (
-          title: 'Historial de Ventas',
-          subtitle: 'Registros y trazabilidad comercial',
-          icon: Icons.history_rounded,
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const SalesHistoryScreen(),
-              ),
-            );
-          },
-        ),
-      ],
-    ];
+    final menuItems = enableBetaModules
+        ? _allItems
+        : _allItems.where((item) => !item.isBeta).toList(growable: false);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.title),
+        title: Text(title),
         actions: [
           IconButton(
+            tooltip: 'Configuración',
             icon: const Icon(Icons.settings_rounded),
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (context) => const SettingsScreen(),
-                ),
+                MaterialPageRoute(builder: (context) => const SettingsScreen()),
               );
             },
           ),
         ],
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          final textScale =
-              MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.5);
-          final crossAxisCount = width >= 1100
-              ? 3
-              : width >= 700
-                  ? 2
-                  : 1;
-          final mainAxisExtent = 124 + ((textScale - 1.0) * 48);
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 900),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final crossAxisCount = constraints.maxWidth >= 600 ? 2 : 1;
+                final textScale = MediaQuery.textScalerOf(
+                  context,
+                ).scale(1.0).clamp(1.0, 3.0);
+                final mainAxisExtent = 124.0 + ((textScale - 1.0) * 68.0);
 
-          return CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Panel principal',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
+                return CustomScrollView(
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Panel principal',
+                              style: theme.textTheme.headlineSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Accede rápido a tus herramientas comerciales.',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Accede rapido a tus herramientas comerciales.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
+                    ),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                      sliver: SliverGrid.builder(
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: crossAxisCount,
+                          crossAxisSpacing: 14,
+                          mainAxisSpacing: 14,
+                          mainAxisExtent: mainAxisExtent,
                         ),
+                        itemCount: menuItems.length,
+                        itemBuilder: (context, index) {
+                          final item = menuItems[index];
+                          return _DashboardMenuCard(
+                            title: item.title,
+                            subtitle: item.subtitle,
+                            icon: item.icon,
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: item.builder),
+                              );
+                            },
+                          );
+                        },
                       ),
-                    ],
-                  ),
-                ),
-              ),
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  8,
-                  20,
-                  24 + MediaQuery.paddingOf(context).bottom,
-                ),
-                sliver: SliverGrid.builder(
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: crossAxisCount,
-                    crossAxisSpacing: 14,
-                    mainAxisSpacing: 14,
-                    mainAxisExtent: mainAxisExtent,
-                  ),
-                  itemCount: menuItems.length,
-                  itemBuilder: (context, index) {
-                    final item = menuItems[index];
-                    return _DashboardMenuCard(
-                      title: item.title,
-                      subtitle: item.subtitle,
-                      icon: item.icon,
-                      onTap: item.onTap,
-                    );
-                  },
-                ),
-              ),
-            ],
-          );
-        },
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -34,7 +34,8 @@ void main() {
           ChangeNotifierProvider(create: (_) => SettingsProvider(prefs)),
           ChangeNotifierProvider(create: (_) => CalculatorProvider()),
           ChangeNotifierProvider(
-              create: (_) => DiscountCalculatorProvider(prefs)),
+            create: (_) => DiscountCalculatorProvider(prefs),
+          ),
           ChangeNotifierProvider(create: (_) => SalesPriceProvider(prefs)),
         ],
         child: MaterialApp(
@@ -48,11 +49,8 @@ void main() {
             );
           },
           home: enableBetaModules == null
-              ? const MyHomePage(title: 'Calculadora Numix')
-              : MyHomePage(
-                  title: 'Calculadora Numix',
-                  enableBetaModules: enableBetaModules,
-                ),
+              ? const MyHomePage()
+              : MyHomePage(enableBetaModules: enableBetaModules),
         ),
       ),
     );
@@ -62,32 +60,40 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('home shows dashboard title and main tools', (tester) async {
-    final prefs = await SharedPreferences.getInstance();
+  testWidgets(
+    'home shows unified title, accented copy, tooltip and main tools',
+    (tester) async {
+      final prefs = await SharedPreferences.getInstance();
 
-    await pumpHome(tester, prefs);
+      await pumpHome(tester, prefs);
 
-    expect(find.text('Panel principal'), findsOneWidget);
-    expect(find.text('Calculadora Estándar'), findsOneWidget);
-    expect(find.text('Calculadora de Descuentos'), findsOneWidget);
-    expect(find.text('Calculadora de Precios'), findsOneWidget);
-    expect(find.text('Inventario de Productos'), findsNothing);
-    expect(find.text('Historial de Ventas'), findsNothing);
-  });
+      expect(find.text('Numix'), findsOneWidget);
+      expect(find.text('Panel principal'), findsOneWidget);
+      expect(
+        find.text('Accede rápido a tus herramientas comerciales.'),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('Configuración'), findsOneWidget);
+      expect(find.text('Calculadora Estándar'), findsOneWidget);
+      expect(find.text('Calculadora de Descuentos'), findsOneWidget);
+      expect(find.text('Calculadora de Precios'), findsOneWidget);
+      expect(find.text('Inventario de Productos'), findsNothing);
+      expect(find.text('Historial de Ventas'), findsNothing);
+    },
+  );
 
-  testWidgets('home shows beta placeholder modules when enableBetaModules is true',
-      (tester) async {
-    final prefs = await SharedPreferences.getInstance();
+  testWidgets(
+    'home shows beta placeholder modules when enableBetaModules is true',
+    (tester) async {
+      final prefs = await SharedPreferences.getInstance();
 
-    await pumpHome(tester, prefs, enableBetaModules: true);
+      await pumpHome(tester, prefs, enableBetaModules: true);
 
-    expect(find.byType(Card), findsNWidgets(5));
-    expect(find.text('Calculadora Estándar'), findsOneWidget);
-    expect(find.text('Calculadora de Descuentos'), findsOneWidget);
-    expect(find.text('Calculadora de Precios'), findsOneWidget);
-    expect(find.text('Inventario de Productos'), findsOneWidget);
-    expect(find.text('Historial de Ventas'), findsOneWidget);
-  });
+      expect(find.byType(Card), findsNWidgets(5));
+      expect(find.text('Inventario de Productos'), findsOneWidget);
+      expect(find.text('Historial de Ventas'), findsOneWidget);
+    },
+  );
 
   testWidgets('home navigates to discount calculator screen', (tester) async {
     final prefs = await SharedPreferences.getInstance();
@@ -112,8 +118,20 @@ void main() {
     expect(firstCardSize.height, closeTo(124, 0.1));
   });
 
-  testWidgets(
-      'home scales card height for tablet and large text without overflow', (
+  testWidgets('home uses 2 columns at tablet width (800x600)', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+
+    await pumpHome(tester, prefs, logicalSize: const Size(800, 600));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final firstRect = tester.getRect(find.byType(Card).at(0));
+    final secondRect = tester.getRect(find.byType(Card).at(1));
+    expect(secondRect.top, closeTo(firstRect.top, 0.1));
+    expect(secondRect.left, greaterThan(firstRect.right));
+  });
+
+  testWidgets('home scales card height cleanly at 2.0x text without overflow', (
     tester,
   ) async {
     final prefs = await SharedPreferences.getInstance();
@@ -121,13 +139,13 @@ void main() {
     await pumpHome(
       tester,
       prefs,
-      logicalSize: const Size(1280, 800),
-      textScaleFactor: 1.4,
+      logicalSize: const Size(800, 600),
+      textScaleFactor: 2.0,
     );
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
     final firstCardSize = tester.getSize(find.byType(Card).first);
-    expect(firstCardSize.height, greaterThan(124));
+    expect(firstCardSize.height, greaterThan(180));
   });
 }

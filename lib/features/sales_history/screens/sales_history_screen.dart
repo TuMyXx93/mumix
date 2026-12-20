@@ -9,7 +9,8 @@ class SalesHistoryScreen extends StatelessWidget {
     return const FeaturePlaceholderScaffold(
       title: 'Historial de Ventas',
       icon: Icons.history,
-      description: 'Modulo en evolucion. Aqui veras trazabilidad y metricas de ventas.',
+      description:
+          'Módulo en evolución. Aquí verás trazabilidad y métricas de ventas.',
     );
   }
 }

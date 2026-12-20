@@ -9,7 +9,8 @@ class ProductInventoryScreen extends StatelessWidget {
     return const FeaturePlaceholderScaffold(
       title: 'Inventario de Productos',
       icon: Icons.inventory,
-      description: 'Modulo en evolucion. Muy pronto tendras gestion completa de stock.',
+      description:
+          'Módulo en evolución. Muy pronto tendrás gestión completa de stock.',
     );
   }
 }
